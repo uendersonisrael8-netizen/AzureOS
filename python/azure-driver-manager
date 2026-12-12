@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+"""Azure Driver Manager — hardware inventory, firmware and GPU drivers."""
+from __future__ import annotations
+
+import re
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/azureos")
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+
+from azureos_core import (  # noqa: E402
+    apt_command,
+    cpu_model,
+    kernel,
+    memory,
+    package_installed,
+    run,
+)
+from azureos_ui import (  # noqa: E402
+    LogView,
+    ProcessRunner,
+    app_header,
+    box,
+    button,
+    clear_box,
+    label,
+    load_css,
+    pill,
+    scrolled_vbox,
+    set_window_icon,
+    setup_gtk,
+    show_error,
+    show_info,
+)
+
+
+def lspci_devices() -> list[dict]:
+    result = run(["lspci", "-nnk"])
+    if result.returncode != 0:
+        return []
+    devices = []
+    current = None
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        if not line.startswith(("\t", " ")):
+            match = re.match(r"^([0-9a-f:.]+)\s+([^:]+):\s*(.+)$", line)
+            if not match:
+                continue
+            slot, klass, rest = match.groups()
+            vendor = ""
+            device = rest
+            id_match = re.search(r"\[([0-9a-f]{4}):([0-9a-f]{4})\]", rest)
+            if id_match:
+                vendor = id_match.group(1)
+            current = {
+                "slot": slot,
+                "class": klass.strip(),
+                "description": device.strip(),
+                "vendor_id": vendor,
+                "driver": "",
+                "modules": "",
+            }
+            devices.append(current)
+        elif current is not None:
+            text = line.strip()
+            if text.startswith("Kernel driver in use:"):
+                current["driver"] = text.split(":", 1)[1].strip()
+            elif text.startswith("Kernel modules:"):
+                current["modules"] = text.split(":", 1)[1].strip()
+    return devices
+
+
+def lsusb_devices() -> list[str]:
+    result = run(["lsusb"])
+    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+
+
+def recommendation_set(devices: list[dict]) -> list[dict]:
+    text = "\n".join(device["description"] + " " + device["class"] for device in devices).lower()
+    recommendations = []
+
+    def add(title, detail, packages, icon="azure-driver"):
+        packages = [pkg for pkg in packages if not package_installed(pkg)]
+        recommendations.append({
+            "title": title,
+            "detail": detail,
+            "packages": packages,
+            "icon": icon,
+        })
+
+    cpu = cpu_model().lower()
+    if "intel" in cpu and not package_installed("intel-microcode"):
+        add("Microcódigo Intel", "Correções de estabilidade e segurança para o processador.",
+            ["intel-microcode"], "azure-driver")
+    elif ("amd" in cpu or "athlon" in cpu) and not package_installed("amd64-microcode"):
+        add("Microcódigo AMD", "Atualizações de firmware para processadores AMD de 64 bits.",
+            ["amd64-microcode"], "azure-driver")
+
+    if "nvidia" in text:
+        add("Driver NVIDIA (proprietário)", "Melhor desempenho 3D e aceleração de vídeo. "
+            "Feche aplicativos gráficos antes de instalar.",
+            ["nvidia-driver", "firmware-misc-nonfree", "nvidia-settings"], "azure-driver")
+    elif "amd/ati" in text or "advanced micro devices" in text:
+        if not package_installed("firmware-amd-graphics"):
+            add("Firmware AMD Radeon", "Firmware para aceleração gráfica Radeon.",
+                ["firmware-amd-graphics", "mesa-utils", "libgl1-mesa-dri"], "azure-settings")
+    elif "intel" in text and ("vga" in text or "display" in text or "graphics" in text):
+        if not package_installed("xserver-xorg-video-intel"):
+            add("Driver Intel integrado", "Aceleração 2D/3D para chipsets Intel antigos e modernos.",
+                ["xserver-xorg-video-intel", "mesa-utils", "libgl1-mesa-dri"], "azure-settings")
+
+    wireless = "wifi" in text or "wireless" in text or "network controller" in text
+    if wireless:
+        if "intel" in text:
+            add("Firmware Wi-Fi Intel", "Ativa o Wi-Fi em placas Intel Wireless.",
+                ["firmware-iwlwifi"], "azure-network")
+        elif "realtek" in text:
+            add("Firmware Wi-Fi Realtek", "Ativa o Wi-Fi em placas Realtek RTL8xxx.",
+                ["firmware-realtek"], "azure-network")
+        elif "broadcom" in text or "bcm" in text:
+            add("Firmware Wi-Fi Broadcom", "Ativa o Wi-Fi em placas Broadcom.",
+                ["firmware-brcm80211"], "azure-network")
+        elif "atheros" in text or "qualcomm" in text:
+            add("Firmware Wi-Fi Atheros", "Ativa o Wi-Fi em placas Atheros/Qualcomm.",
+                ["firmware-atheros"], "azure-network")
+
+    if not package_installed("mesa-utils"):
+        add("Diagnóstico de vídeo", "Ferramentas Mesa para verificar a aceleração gráfica.",
+            ["mesa-utils", "libgl1-mesa-dri"], "azure-driver")
+
+    return [item for item in recommendations if item["packages"]]
+
+
+class DriverDialog(Gtk.Dialog):
+    def __init__(self, parent, title, command, on_done=None):
+        super().__init__(title=title, transient_for=parent, modal=True)
+        self.set_default_size(720, 440)
+        self.set_deletable(False)
+        self.on_done = on_done
+        self.get_content_area().set_spacing(8)
+        self.get_content_area().set_margin_start(14)
+        self.get_content_area().set_margin_end(14)
+        self.get_content_area().set_margin_top(10)
+        self.get_content_area().set_margin_bottom(10)
+        self.get_content_area().pack_start(label(title, "title-2"), False, False, 0)
+        self.status = label("Iniciando…", "muted tiny")
+        self.get_content_area().pack_start(self.status, False, False, 0)
+        spinner = Gtk.Spinner()
+        spinner.start()
+        self.get_content_area().pack_start(spinner, False, False, 0)
+        self.log = LogView(230)
+        self.get_content_area().pack_start(self.log, True, True, 0)
+        close = self.add_button("Fechar", Gtk.ResponseType.CLOSE)
+        close.set_sensitive(False)
+        self.connect("response", lambda *_: self.destroy())
+        self.show_all()
+        self.runner = ProcessRunner(command, on_line=self._line, on_done=self._done)
+        self.runner.start()
+
+    def _line(self, line: str) -> None:
+        self.log.append(line)
+        if line.strip():
+            self.status.set_text(line.strip()[:140])
+
+    def _done(self, code: int) -> None:
+        self.set_deletable(True)
+        self.status.set_text("Concluído com sucesso." if code == 0 else f"Falhou (código {code}).")
+        for widget in self.get_action_area().get_children():
+            widget.set_sensitive(True)
+        if self.on_done:
+            self.on_done(code)
+
+
+class DriverWindow(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Azure Driver Manager")
+        self.set_default_size(1040, 760)
+        self.set_size_request(900, 620)
+        set_window_icon(self, "azure-driver")
+        self.get_style_context().add_class("azure-window")
+        self.devices: list[dict] = []
+        self.usb: list[str] = []
+
+        outer = box(Gtk.Orientation.VERTICAL, 0)
+        self.add(outer)
+        outer.pack_start(app_header("Azure Driver Manager",
+                                    "Hardware, firmware e drivers do AzureOS",
+                                    icon="azure-driver"), False, False, 0)
+
+        self.scroller, self.content = scrolled_vbox(12, 18)
+        outer.pack_start(self.scroller, True, True, 0)
+
+        actions = box(Gtk.Orientation.HORIZONTAL, 8)
+        actions.pack_start(button("Verificar novamente", "view-refresh"), False, False, 0)
+        actions.get_children()[0].connect("clicked", lambda _b: self.scan())
+        copy_button = button("Copiar relatório", "edit-copy")
+        copy_button.connect("clicked", self.copy_report)
+        actions.pack_start(copy_button, False, False, 0)
+        self.update_badge = label("", "muted tiny")
+        self.update_badge.set_valign(Gtk.Align.CENTER)
+        actions.pack_start(self.update_badge, True, True, 0)
+        self.content.pack_start(actions, False, False, 0)
+
+        self.scan()
+        self.show_all()
+
+    def scan(self) -> None:
+        clear_box(self.content)
+        self.devices = lspci_devices()
+        self.usb = lsusb_devices()
+
+        actions = box(Gtk.Orientation.HORIZONTAL, 8)
+        refresh = button("Verificar novamente", "view-refresh")
+        refresh.connect("clicked", lambda _b: self.scan())
+        actions.pack_start(refresh, False, False, 0)
+        copy_button = button("Copiar relatório", "edit-copy")
+        copy_button.connect("clicked", self.copy_report)
+        actions.pack_start(copy_button, False, False, 0)
+        self.content.pack_start(actions, False, False, 0)
+
+        self.content.pack_start(self.hero(), False, False, 0)
+        self.content.pack_start(self.summary_cards(), False, False, 0)
+
+        recommendations = recommendation_set(self.devices)
+        heading = box(Gtk.Orientation.HORIZONTAL, 8)
+        heading.pack_start(label("Drivers e firmware recomendados", "title-2"), False, False, 0)
+        heading.pack_start(pill(f"{len(recommendations)} sugestões", "ok" if not recommendations else "warn"),
+                           False, False, 0)
+        self.content.pack_start(heading, False, False, 0)
+        if recommendations:
+            for item in recommendations:
+                self.content.pack_start(self.recommendation_card(item), False, False, 0)
+        else:
+            card = box(Gtk.Orientation.VERTICAL, 4, "card")
+            card.pack_start(label("Tudo certo por aqui", "title-3"), False, False, 0)
+            card.pack_start(label("Nenhum firmware ou driver adicional foi detectado para este hardware.",
+                                  "muted", wrap=True), False, False, 0)
+            self.content.pack_start(card, False, False, 0)
+
+        self.content.pack_start(self.device_section("Dispositivos PCI", self._pci_text()), False, False, 0)
+        self.content.pack_start(self.device_section("Dispositivos USB", "\n".join(self.usb) or "Nenhum barramento USB detectado."),
+                                False, False, 0)
+        self.content.show_all()
+
+    def hero(self) -> Gtk.Box:
+        mem = memory()
+        frame = box(Gtk.Orientation.VERTICAL, 4, "hero")
+        frame.pack_start(label("Seu hardware, sem mistério", "hero-title"), False, False, 0)
+        frame.pack_start(label(
+            f"{cpu_model()}  •  {mem.total_mb:.0f} MB de RAM  •  kernel {kernel()}. "
+            "As recomendações abaixo usam apenas os repositórios oficiais do Debian.",
+            "hero-subtitle", wrap=True), False, False, 0)
+        return frame
+
+    def summary_cards(self) -> Gtk.Box:
+        row = box(Gtk.Orientation.HORIZONTAL, 10)
+        gpu_devices = [d for d in self.devices if "vga" in d["class"].lower() or "display" in d["class"].lower()
+                       or "3d" in d["class"].lower()]
+        gpu = gpu_devices[0]["description"] if gpu_devices else "Não detectada"
+        wifi = next((d["description"] for d in self.devices
+                     if "network controller" in d["class"].lower() and "wireless" in d["description"].lower()), "Não detectado")
+        missing = [d for d in self.devices if not d["driver"] and any(
+            key in d["class"].lower() for key in ("vga", "display", "network", "ethernet", "wireless"))]
+        cards = [
+            ("Processador", cpu_model().split("(")[0].strip()[:38], "Microcódigo verificado"),
+            ("Vídeo", gpu[:44], f"{len(gpu_devices)} controlador(es)"),
+            ("Wi-Fi", wifi[:38], "Firmware e driver"),
+            ("Drivers ausentes", str(len(missing)), "Controladores sem driver em uso"),
+        ]
+        for title, value, hint in cards:
+            card = box(Gtk.Orientation.VERTICAL, 3, "card")
+            card.pack_start(label(title.upper(), "stat-label"), False, False, 0)
+            card.pack_start(label(value, "title-3", wrap=True), False, False, 0)
+            card.pack_start(label(hint, "muted tiny", wrap=True), False, False, 0)
+            row.pack_start(card, True, True, 0)
+        return row
+
+    def recommendation_card(self, item: dict) -> Gtk.Box:
+        card = box(Gtk.Orientation.HORIZONTAL, 12, "driver-card")
+        icon_path = Path(f"/usr/share/icons/Azure/64x64/apps/{item['icon']}.png")
+        if icon_path.exists():
+            image = Gtk.Image.new_from_file(str(icon_path))
+            image.set_pixel_size(42)
+            card.pack_start(image, False, False, 0)
+        text = box(Gtk.Orientation.VERTICAL, 2)
+        text.pack_start(label(item["title"], "driver-name"), False, False, 0)
+        text.pack_start(label(item["detail"], "pkg-desc", wrap=True), False, False, 0)
+        text.pack_start(label("Pacotes: " + ", ".join(item["packages"]), "driver-detail", wrap=True), False, False, 0)
+        card.pack_start(text, True, True, 0)
+        install = button("Instalar", None, "suggested-action")
+        install.set_valign(Gtk.Align.CENTER)
+        install.connect("clicked", lambda _b: self.install(item))
+        card.pack_start(install, False, False, 0)
+        return card
+
+    def device_section(self, title: str, text: str) -> Gtk.Box:
+        expander = Gtk.Expander(label=title)
+        expander.get_style_context().add_class("card")
+        expander.set_margin_top(2)
+        view = Gtk.TextView()
+        view.set_editable(False)
+        view.set_monospace(True)
+        view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        view.get_style_context().add_class("log-view")
+        view.get_buffer().set_text(text)
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_min_content_height(150)
+        scroller.add(view)
+        expander.add(scroller)
+        wrapper = box(Gtk.Orientation.VERTICAL, 0)
+        wrapper.pack_start(expander, False, False, 0)
+        return wrapper
+
+    def _pci_text(self) -> str:
+        if not self.devices:
+            return "lspci não está disponível ou nenhum dispositivo foi encontrado."
+        lines = []
+        for device in self.devices:
+            lines.append(f"{device['slot']}  [{device['class']}]")
+            lines.append(f"  {device['description']}")
+            lines.append(f"  driver: {device['driver'] or '—'}")
+            if device["modules"]:
+                lines.append(f"  módulos: {device['modules']}")
+            lines.append("")
+        return "\n".join(lines)
+
+    def report(self) -> str:
+        return "\n".join([
+            "AzureOS — Azure Driver Manager",
+            f"CPU: {cpu_model()}",
+            f"Kernel: {kernel()}",
+            f"RAM: {memory().total_mb:.0f} MB",
+            "",
+            "== PCI ==",
+            self._pci_text(),
+            "== USB ==",
+            "\n".join(self.usb),
+        ])
+
+    def copy_report(self, *_args) -> None:
+        clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        clipboard.set_text(self.report(), -1)
+        clipboard.store()
+        self.update_badge.set_text("Relatório copiado para a área de transferência.")
+
+    def install(self, item: dict) -> None:
+        command = apt_command(item["packages"])
+        if not command:
+            show_error(self, "Nada para instalar", "Esses pacotes já estão instalados.")
+            return
+
+        def done(code: int) -> None:
+            if code == 0:
+                show_info(self, "Instalação concluída",
+                          "Os componentes foram instalados. Reinicie a sessão para carregar novos drivers.")
+                self.scan()
+            else:
+                show_error(self, "Instalação incompleta",
+                           "O gerenciador de pacotes retornou um erro. Veja o log do diálogo.")
+
+        DriverDialog(self, f"Instalar {item['title']}", command, on_done=done)
+
+
+def main() -> int:
+    app = setup_gtk("org.azureos.DriverManager")
+    load_css()
+
+    def activate(_app):
+        window = DriverWindow(app)
+        window.present()
+
+    app.connect("activate", activate)
+    return app.run(sys.argv)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

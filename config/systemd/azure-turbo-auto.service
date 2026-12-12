@@ -1,0 +1,10 @@
+[Unit]
+Description=AzureOS automatic Turbo RAM guard
+Documentation=https://github.com/uendersonisrael8-netizen/AzureOS
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/azure-turbo-auto
+Nice=10
+IOSchedulingClass=idle

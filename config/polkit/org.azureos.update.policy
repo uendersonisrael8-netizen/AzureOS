@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>AzureOS</vendor>
+  <vendor_url>https://github.com/uendersonisrael8-netizen/AzureOS</vendor_url>
+  <icon_name>azure-updater</icon_name>
+  <action id="org.azureos.update.run">
+    <description>Update AzureOS</description>
+    <description xml:lang="pt_BR">Atualizar o AzureOS</description>
+    <message>Authentication is required to update system packages and the AzureOS desktop.</message>
+    <message xml:lang="pt_BR">É necessário autenticar para atualizar os pacotes do sistema e a área de trabalho do AzureOS.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/azure-update-apply</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

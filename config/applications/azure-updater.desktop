@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Azure Updater
+Name[pt_BR]=Azure Updater
+Comment=Check GitHub for a newer AzureOS release
+Comment[pt_BR]=Verifica no GitHub se há uma versão mais nova do AzureOS
+Exec=azure-updater
+Icon=azure-updater
+Terminal=false
+StartupNotify=true
+Categories=System;Settings;PackageManager;
+Keywords=update;upgrade;version;release;
+Keywords[pt_BR]=atualizar;atualização;versão;release;

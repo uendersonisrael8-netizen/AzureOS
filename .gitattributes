@@ -1,0 +1,9 @@
+# AzureOS keeps text files LF on every platform so Linux scripts boot cleanly.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.wav binary
+*.iso binary
+*.squashfs binary

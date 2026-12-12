@@ -1,0 +1,630 @@
+#!/usr/bin/env python3
+"""AzureOS installer helper.
+
+Runs as root (via pkexec) and performs the destructive part of the
+installation: partitioning, formatting, copying the live system, creating the
+user and installing GRUB for both BIOS and UEFI.
+
+Communication with the GTK wizard is line based:
+
+    STEP     <human readable step>
+    PROGRESS <0-100> <human readable detail>
+    ERROR    <message>
+    DONE
+
+It refuses to run on anything but a live AzureOS system.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+TARGET = Path("/mnt/azureos-target")
+MIN_SIZE = 7_500_000_000
+SAFE_USER = re.compile(r"^[a-z_][a-z0-9_-]{1,31}$")
+SAFE_HOST = re.compile(r"^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$")
+SAFE_TIMEZONE = re.compile(r"^[A-Za-z0-9_+\-/]+$")
+USER_GROUPS = ["sudo", "audio", "video", "netdev", "plugdev", "lpadmin",
+               "scanner", "bluetooth", "cdrom", "floppy", "input", "users"]
+
+MOUNTS: list[str] = []
+
+
+# ---------------------------------------------------------------------------
+# Output helpers
+# ---------------------------------------------------------------------------
+def log(message: str) -> None:
+    print(message, flush=True)
+
+
+def step(message: str) -> None:
+    print(f"STEP {message}", flush=True)
+
+
+def progress(percent: float, message: str) -> None:
+    print(f"PROGRESS {percent:.0f} {message}", flush=True)
+
+
+def fail(message: str) -> None:
+    print(f"ERROR {message}", flush=True)
+
+
+def run(cmd, *, check: bool = True, input_text: str | None = None,
+        timeout: int | None = None) -> subprocess.CompletedProcess:
+    command = [str(part) for part in cmd]
+    log("$ " + " ".join(command))
+    try:
+        result = subprocess.run(
+            command,
+            input=input_text,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=timeout,
+            env={**os.environ, "DEBIAN_FRONTEND": "noninteractive", "LC_ALL": "C"},
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        if check:
+            raise RuntimeError(f"falha ao executar {command[0]}: {exc}") from exc
+        log(f"AVISO: {exc}")
+        return subprocess.CompletedProcess(command, 127, "", str(exc))
+    if result.stdout:
+        for line in result.stdout.splitlines():
+            if line.strip():
+                log(line)
+    if check and result.returncode != 0:
+        raise RuntimeError(f"comando falhou ({result.returncode}): {' '.join(command)}")
+    return result
+
+
+def mount(source: str, destination: Path, fstype: str | None = None,
+          options: list[str] | None = None) -> None:
+    destination.mkdir(parents=True, exist_ok=True)
+    cmd = ["mount"]
+    if fstype:
+        cmd += ["-t", fstype]
+    if options:
+        cmd += ["-o", ",".join(options)]
+    cmd += [source, str(destination)]
+    run(cmd)
+    MOUNTS.append(str(destination))
+
+
+def bind(source: str, destination: Path) -> None:
+    destination.mkdir(parents=True, exist_ok=True)
+    run(["mount", "--bind", source, str(destination)])
+    MOUNTS.append(str(destination))
+
+
+def unmount_all() -> None:
+    for destination in reversed(MOUNTS):
+        for attempt in range(3):
+            result = run(["umount", "-R", destination], check=False)
+            if result.returncode == 0:
+                break
+            time.sleep(0.4)
+    MOUNTS.clear()
+
+
+def chroot(*args, check: bool = True, input_text: str | None = None):
+    return run(["chroot", str(TARGET), *args], check=check, input_text=input_text)
+
+
+# ---------------------------------------------------------------------------
+# Discovery and validation
+# ---------------------------------------------------------------------------
+def find_live_device() -> str | None:
+    try:
+        lines = Path("/proc/mounts").read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        fields = line.split()
+        if len(fields) >= 2 and fields[1].rstrip("/") in (
+                "/run/live/medium", "/lib/live/mount/medium", "/cdrom"):
+            device = fields[0]
+            if not device.startswith("/dev/"):
+                continue
+            name = Path(device).name
+            while name and name[-1].isdigit():
+                name = name[:-1]
+            if name.endswith("p") and Path(f"/sys/block/{name[:-1]}").exists():
+                name = name[:-1]
+            if name:
+                return name
+    return None
+
+
+def partition_path(disk: str, number: int) -> str:
+    base = disk.rstrip("/")
+    if re.search(r"\d$", base):
+        return f"{base}p{number}"
+    return f"{base}{number}"
+
+
+def validate_config(config: dict) -> dict:
+    required = ("disk", "fullname", "username", "hostname", "password",
+                "locale", "keymap", "timezone")
+    missing = [key for key in required if not str(config.get(key) or "").strip()]
+    if missing:
+        raise ValueError("campos ausentes: " + ", ".join(missing))
+
+    disk = str(config["disk"])
+    if not re.fullmatch(r"/dev/[A-Za-z0-9._\-/]+", disk):
+        raise ValueError("caminho de disco inválido")
+    name = Path(disk).name
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", name):
+        raise ValueError("nome de disco inválido")
+    if not Path(f"/sys/block/{name}").exists() or not Path(disk).exists():
+        raise ValueError("disco não encontrado")
+    live = find_live_device()
+    if live and name == live:
+        raise ValueError("o disco escolhido contém a mídia ao vivo do AzureOS")
+    try:
+        size = int(Path(f"/sys/block/{name}/size").read_text().strip()) * 512
+    except (OSError, ValueError):
+        size = 0
+    if size and size < MIN_SIZE:
+        raise ValueError("o disco é pequeno demais (mínimo 8 GB)")
+
+    if not SAFE_USER.match(config["username"]):
+        raise ValueError("nome de usuário inválido")
+    if not SAFE_HOST.match(config["hostname"]):
+        raise ValueError("nome do computador inválido")
+    if len(config["password"]) < 6:
+        raise ValueError("a senha precisa ter pelo menos 6 caracteres")
+    if not SAFE_TIMEZONE.match(config["timezone"]):
+        raise ValueError("fuso horário inválido")
+    if config["keymap"] not in ("br", "us", "es", "pt", "gb", "de", "fr"):
+        raise ValueError("layout de teclado inválido")
+    if not Path("/usr/share/zoneinfo", config["timezone"]).exists():
+        raise ValueError("fuso horário desconhecido")
+    return config
+
+
+def live_username() -> str | None:
+    try:
+        entry = pwd.getpwuid(1000)
+    except KeyError:
+        return None
+    return entry.pw_name if entry.pw_name not in ("root", "daemon", "nobody") else None
+
+
+# ---------------------------------------------------------------------------
+# Installation stages
+# ---------------------------------------------------------------------------
+def unmount_disk(disk: str) -> None:
+    step("Desmontando o disco de destino")
+    result = run(["lsblk", "-ln", "-o", "NAME,MOUNTPOINT,TYPE", disk], check=False)
+    for line in (result.stdout or "").splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and fields[1].startswith("/"):
+            run(["umount", "-R", fields[1]], check=False)
+    run(["swapoff", "-a"], check=False)
+    if TARGET.exists():
+        run(["umount", "-R", str(TARGET)], check=False)
+
+
+def partition_disk(disk: str) -> tuple[str, str]:
+    step("Particionando o disco com GPT")
+    progress(8, "Limpando assinaturas antigas…")
+    run(["wipefs", "-a", disk], check=False)
+    run(["sgdisk", "--zap-all", disk], check=False)
+    run(["sgdisk", "--clear", "--mbrtogpt",
+         "-n", "1:0:+2M", "-t", "1:ef02", "-c", "1:AzureOS BIOS Boot",
+         "-n", "2:0:+512M", "-t", "2:ef00", "-c", "2:AzureOS Boot",
+         "-n", "3:0:0", "-t", "3:8300", "-c", "3:AzureOS",
+         disk])
+    run(["partprobe", disk], check=False)
+    run(["udevadm", "settle"], check=False)
+    esp = partition_path(disk, 2)
+    root = partition_path(disk, 3)
+    for _attempt in range(20):
+        if Path(esp).exists() and Path(root).exists():
+            break
+        time.sleep(0.5)
+        run(["partprobe", disk], check=False)
+    if not Path(esp).exists() or not Path(root).exists():
+        raise RuntimeError("as partições não apareceram após o particionamento")
+    return esp, root
+
+
+def format_partitions(esp: str, root: str) -> None:
+    step("Formatando as partições")
+    progress(14, "Formatando a partição de inicialização (FAT32)…")
+    run(["mkfs.vfat", "-F32", "-n", "AZUREBOOT", esp])
+    progress(18, "Formatando o sistema de arquivos (ext4)…")
+    run(["mkfs.ext4", "-F", "-L", "AzureOS", "-m", "1", root])
+
+
+def rsync_system() -> None:
+    step("Copiando o sistema AzureOS para o disco")
+    progress(28, "Copiando arquivos — isso pode levar alguns minutos…")
+    TARGET.mkdir(parents=True, exist_ok=True)
+    (TARGET / "home").mkdir(exist_ok=True)
+    excludes = [
+        "/proc/*", "/sys/*", "/dev/*", "/run/*", "/tmp/*", "/var/tmp/*",
+        "/mnt/*", "/media/*", "/cdrom/*", "/lib/live/*", "/var/lib/live/*",
+        "/home/*", "/swapfile", "/lost+found", "/target/*",
+        "/var/cache/apt/archives/*.deb", "/var/log/*", "/var/lib/dhcp/*",
+        "/etc/machine-id", "/var/lib/dbus/machine-id",
+        "/root/.bash_history", "/root/.wget-hsts", "/root/.cache/*",
+        "/var/lib/systemd/random-seed", "/var/lib/dbus/machine-id",
+        "/etc/fstab", "/etc/hostname", "/etc/hosts",
+        "/etc/resolv.conf", "/etc/mtab",
+    ]
+    command = ["rsync", "-aHAXx", "--numeric-ids", "--delete-excluded"]
+    for pattern in excludes:
+        command += ["--exclude", pattern]
+    command += ["/", str(TARGET) + "/"]
+    result = run(command, check=False)
+    if result.returncode not in (0, 24):
+        raise RuntimeError(f"rsync falhou com código {result.returncode}")
+    (TARGET / "home").mkdir(exist_ok=True)
+    os.chmod(TARGET / "home", 0o755)
+    progress(58, "Arquivos copiados.")
+
+
+def write_system_files(config: dict, esp: str, root: str) -> None:
+    step("Gerando fstab, hostname e identificadores do sistema")
+    progress(62, "Configurando o sistema instalado…")
+    root_uuid = run(["blkid", "-s", "UUID", "-o", "value", root],
+                    timeout=15).stdout.strip()
+    esp_uuid = run(["blkid", "-s", "UUID", "-o", "value", esp],
+                   timeout=15).stdout.strip()
+    if not root_uuid or not esp_uuid:
+        raise RuntimeError("não foi possível ler os UUIDs das partições")
+
+    fstab = (
+        "# AzureOS fstab — gerado pelo instalador\n"
+        f"UUID={root_uuid}  /  ext4  errors=remount-ro,noatime  0 1\n"
+        f"UUID={esp_uuid}  /boot/efi  vfat  umask=0077,shortname=winnt  0 2\n"
+    )
+    (TARGET / "etc" / "fstab").write_text(fstab, encoding="utf-8")
+
+    hostname = config["hostname"]
+    (TARGET / "etc" / "hostname").write_text(hostname + "\n", encoding="utf-8")
+    (TARGET / "etc" / "hosts").write_text(
+        f"127.0.0.1\tlocalhost\n"
+        f"127.0.1.1\t{hostname}\n\n"
+        "# The following lines are desirable for IPv6 capable hosts\n"
+        "::1\tlocalhost ip6-localhost ip6-loopback\n"
+        "ff02::1\tip6-allnodes\n"
+        "ff02::2\tip6-allrouters\n",
+        encoding="utf-8",
+    )
+
+    machine_id = uuid.uuid4().hex
+    (TARGET / "etc" / "machine-id").write_text(machine_id + "\n", encoding="utf-8")
+    dbus_id = TARGET / "var" / "lib" / "dbus"
+    dbus_id.mkdir(parents=True, exist_ok=True)
+    (dbus_id / "machine-id").write_text(machine_id + "\n", encoding="utf-8")
+
+    resolv = TARGET / "etc" / "resolv.conf"
+    if resolv.is_symlink() or resolv.exists():
+        resolv.unlink(missing_ok=True)
+    resolv.write_text("# Gerenciado pelo NetworkManager do AzureOS\n", encoding="utf-8")
+
+
+def bind_chroot(uefi: bool) -> None:
+    step("Preparando o ambiente de configuração")
+    bind("/dev", TARGET / "dev")
+    bind("/dev/pts", TARGET / "dev" / "pts")
+    bind("/proc", TARGET / "proc")
+    bind("/sys", TARGET / "sys")
+    (TARGET / "run").mkdir(exist_ok=True)
+    if uefi and Path("/sys/firmware/efi/efivars").exists():
+        bind("/sys/firmware/efi/efivars", TARGET / "sys" / "firmware" / "efi" / "efivars")
+
+
+def configure_locale(config: dict) -> None:
+    step("Configurando idioma, teclado e fuso horário")
+    progress(68, "Gerando o locale do sistema…")
+    locale = config["locale"]
+    locale_gen = TARGET / "etc" / "locale.gen"
+    text = ""
+    if locale_gen.exists():
+        text = locale_gen.read_text(encoding="utf-8", errors="replace")
+    line = f"{locale} UTF-8"
+    if line not in text:
+        text = text.rstrip() + "\n" + line + "\n"
+    else:
+        text = re.sub(rf"^#\s*{re.escape(line)}\s*$", line, text, flags=re.MULTILINE)
+    locale_gen.write_text(text, encoding="utf-8")
+    chroot("locale-gen", check=False)
+    (TARGET / "etc" / "default" / "locale").write_text(
+        f"LANG={locale}\nLANGUAGE={locale.split('.')[0]}\n", encoding="utf-8")
+
+    layout = config["keymap"]
+    (TARGET / "etc" / "default" / "keyboard").write_text(
+        'XKBMODEL="pc105"\n'
+        f'XKBLAYOUT="{layout}"\n'
+        'XKBVARIANT=""\n'
+        'XKBOPTIONS=""\n'
+        'BACKSPACE="guess"\n',
+        encoding="utf-8",
+    )
+
+    timezone = config["timezone"]
+    localtime = TARGET / "etc" / "localtime"
+    if localtime.exists() or localtime.is_symlink():
+        localtime.unlink()
+    os.symlink(f"/usr/share/zoneinfo/{timezone}", localtime)
+    (TARGET / "etc" / "timezone").write_text(timezone + "\n", encoding="utf-8")
+
+
+def _rewrite_account_file(path: Path, username: str, *, group: bool = False) -> None:
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return
+    lines = []
+    for line in text.splitlines():
+        fields = line.split(":")
+        if not fields or fields[0] == username:
+            continue
+        if group and len(fields) >= 4 and fields[3]:
+            members = [m for m in fields[3].split(",") if m and m != username]
+            fields[3] = ",".join(members)
+            line = ":".join(fields)
+        lines.append(line)
+    path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+
+
+def remove_live_user(live_user: str | None) -> None:
+    # Files created only for the live session must never reach the installed
+    # system, even when the chosen username is also "azure".
+    for rule in (
+        TARGET / "etc" / "polkit-1" / "rules.d" / "49-azure-live.rules",
+        TARGET / "etc" / "sudoers.d" / "azure-live",
+        TARGET / "etc" / "sudoers.d" / "live",
+        TARGET / "etc" / "sudoers.d" / "user",
+    ):
+        rule.unlink(missing_ok=True)
+    if not live_user or live_user == "root":
+        return
+    # ``userdel`` refuses to remove an account that is currently logged in, and
+    # the live user is still running the installer. Edit the copied account
+    # databases instead; the live session's own files are never touched.
+    _rewrite_account_file(TARGET / "etc" / "passwd", live_user)
+    _rewrite_account_file(TARGET / "etc" / "shadow", live_user)
+    _rewrite_account_file(TARGET / "etc" / "gshadow", live_user)
+    _rewrite_account_file(TARGET / "etc" / "group", live_user, group=True)
+    for name in ("subuid", "subgid"):
+        _rewrite_account_file(TARGET / "etc" / name, live_user)
+    shutil.rmtree(TARGET / "home" / live_user, ignore_errors=True)
+    for stale in (
+        TARGET / "var" / "spool" / "mail" / live_user,
+        TARGET / "var" / "lib" / "AccountsService" / "users" / f"{live_user}.conf",
+    ):
+        try:
+            stale.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def create_user(config: dict, live_user: str | None) -> None:
+    step("Criando a conta de usuário")
+    progress(74, "Criando o usuário e definindo a senha…")
+    remove_live_user(live_user)
+    username = config["username"]
+    existing = (TARGET / "etc" / "passwd").read_text(encoding="utf-8", errors="replace")
+    if any(line.startswith(username + ":") for line in existing.splitlines()):
+        chroot("userdel", username, check=False)
+        shutil.rmtree(TARGET / "home" / username, ignore_errors=True)
+
+    available = set()
+    try:
+        for line in (TARGET / "etc" / "group").read_text(encoding="utf-8", errors="replace").splitlines():
+            name = line.split(":", 1)[0]
+            if name:
+                available.add(name)
+    except OSError:
+        pass
+    groups = ",".join(group for group in USER_GROUPS if group in available)
+    command = ["useradd", "-m", "-s", "/bin/bash", "-c", config["fullname"]]
+    if groups:
+        command += ["-G", groups]
+    command.append(username)
+    chroot(*command)
+    chroot("chpasswd", input_text=f"{username}:{config['password']}\n")
+    chroot("passwd", "-l", "root", check=False)
+
+
+def configure_lightdm() -> None:
+    step("Configurando a tela de login")
+    conf = TARGET / "etc" / "lightdm" / "lightdm.conf"
+    if conf.exists():
+        text = conf.read_text(encoding="utf-8", errors="replace")
+        text = re.sub(r"^autologin-user=.*$", "autologin-user=", text, flags=re.MULTILINE)
+        text = re.sub(r"^autologin-session=.*$", "autologin-session=", text, flags=re.MULTILINE)
+        conf.write_text(text, encoding="utf-8")
+    conf_d = conf.parent / "lightdm.conf.d"
+    conf_d.mkdir(parents=True, exist_ok=True)
+    (conf_d / "90-azure-installed.conf").write_text(
+        "# Installed AzureOS: no autologin, greet the real user\n"
+        "[Seat:*]\n"
+        "autologin-user=\n"
+        "autologin-session=\n",
+        encoding="utf-8",
+    )
+
+
+def install_bootloader(disk: str, uefi: bool) -> None:
+    step("Instalando o GRUB (BIOS e UEFI)")
+    progress(84, "Instalando o carregador BIOS…")
+    bios_ok = True
+    try:
+        chroot("grub-install", "--target=i386-pc", "--recheck", "--no-floppy", disk)
+    except RuntimeError as exc:
+        bios_ok = False
+        log(f"AVISO: GRUB BIOS falhou: {exc}")
+        if not uefi:
+            raise
+
+    efi_ok = True
+    progress(88, "Instalando o carregador UEFI…")
+    try:
+        chroot("grub-install", "--target=x86_64-efi", "--efi-directory=/boot/efi",
+               "--bootloader-id=AzureOS", "--no-nvram", "--recheck")
+        source = TARGET / "boot" / "efi" / "EFI" / "AzureOS" / "grubx64.efi"
+        fallback_dir = TARGET / "boot" / "efi" / "EFI" / "BOOT"
+        fallback_dir.mkdir(parents=True, exist_ok=True)
+        if source.exists():
+            shutil.copy2(source, fallback_dir / "BOOTX64.EFI")
+            log("Cópia de segurança UEFI criada em EFI/BOOT/BOOTX64.EFI")
+    except RuntimeError as exc:
+        efi_ok = False
+        log(f"AVISO: GRUB UEFI falhou: {exc}")
+        if uefi:
+            raise
+
+    if not bios_ok and not efi_ok:
+        raise RuntimeError("nenhum carregador de inicialização pôde ser instalado")
+
+    progress(91, "Gerando a configuração do GRUB…")
+    chroot("grub-mkconfig", "-o", "/boot/grub/grub.cfg", check=False)
+    if not (TARGET / "boot" / "grub" / "grub.cfg").exists():
+        raise RuntimeError("não foi possível gerar /boot/grub/grub.cfg")
+
+    if uefi:
+        # Best effort: create a firmware boot entry for the installed system.
+        try:
+            run(["efibootmgr", "-c", "-d", disk, "-p", "2", "-L", "AzureOS",
+                 "-l", "\\EFI\\AzureOS\\grubx64.efi"], timeout=30)
+        except RuntimeError as exc:
+            log(f"AVISO: não foi possível criar a entrada EFI: {exc}")
+
+
+def purge_live_packages() -> None:
+    step("Removendo os componentes exclusivos da mídia ao vivo")
+    # The installed system must not carry live-boot/live-config or their
+    # initramfs hooks. apt works from the dpkg database even though the ISO
+    # ships without apt lists.
+    chroot("apt-get", "purge", "-y",
+           "live-boot", "live-boot-initramfs-tools",
+           "live-config", "live-config-systemd",
+           "live-tools", "user-setup", check=False)
+    chroot("systemctl", "disable", "live-config.service", check=False)
+    shutil.rmtree(TARGET / "lib" / "live", ignore_errors=True)
+
+
+def configure_services() -> None:
+    step("Ativando os serviços do AzureOS")
+    progress(94, "Habilitando login gráfico, Turbo RAM e zram…")
+    chroot("systemctl", "set-default", "graphical.target", check=False)
+    for unit in ("lightdm", "azure-turbo-auto.timer", "zramswap", "earlyoom",
+                 "NetworkManager", "systemd-binfmt"):
+        chroot("systemctl", "enable", unit, check=False)
+    chroot("update-initramfs", "-u", "-k", "all", check=False)
+
+
+def write_install_marker(config: dict, esp: str, root: str) -> None:
+    marker = TARGET / "etc" / "azureos" / "installed.json"
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(json.dumps({
+        "installed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "disk": config["disk"],
+        "disk_model": config.get("disk_model", ""),
+        "root_partition": root,
+        "esp_partition": esp,
+        "user": config["username"],
+        "hostname": config["hostname"],
+        "version": config.get("version", "1.0.0"),
+    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+def install(config: dict) -> None:
+    disk = config["disk"]
+    name = Path(disk).name
+    live_user = live_username()
+    uefi = Path("/sys/firmware/efi").exists()
+
+    if not (Path("/run/live/medium").exists() or Path("/lib/live/mount/medium").exists()):
+        raise RuntimeError("este instalador só pode ser executado a partir do ISO do AzureOS")
+
+    progress(3, "Verificando o disco de destino…")
+    unmount_disk(disk)
+    esp, root = partition_disk(disk)
+    format_partitions(esp, root)
+
+    step("Montando o sistema de arquivos")
+    progress(22, "Montando as partições…")
+    mount(root, TARGET, options=["noatime"])
+    mount(esp, TARGET / "boot" / "efi")
+
+    rsync_system()
+    write_system_files(config, esp, root)
+    bind_chroot(uefi)
+    configure_locale(config)
+    create_user(config, live_user)
+    configure_lightdm()
+    purge_live_packages()
+    install_bootloader(disk, uefi)
+    configure_services()
+    write_install_marker(config, esp, root)
+
+    progress(98, "Sincronizando os dados para o disco…")
+    run(["sync"])
+    step("Finalizando")
+    progress(100, "Instalação concluída. O AzureOS está pronto para iniciar.")
+    log("DONE")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="AzureOS installer helper")
+    parser.add_argument("--config", required=True, help="JSON file with installation settings")
+    arguments = parser.parse_args()
+
+    if os.geteuid() != 0:
+        fail("O instalador precisa ser executado como root (pkexec).")
+        return 1
+
+    config_path = Path(arguments.config)
+    try:
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        fail(f"Não foi possível ler a configuração: {exc}")
+        return 1
+    finally:
+        try:
+            config_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    try:
+        validate_config(config)
+    except ValueError as exc:
+        fail(str(exc))
+        return 2
+
+    try:
+        install(config)
+        return 0
+    except Exception as exc:  # noqa: BLE001 — report every failure to the wizard
+        fail(str(exc))
+        log("A instalação foi interrompida. O disco pode conter dados parciais.")
+        return 1
+    finally:
+        try:
+            unmount_all()
+        except Exception:
+            pass
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

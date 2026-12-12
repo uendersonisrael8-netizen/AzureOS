@@ -1,0 +1,66 @@
+#!/bin/sh
+# AzureOS graphical session entry point (started by LightDM).
+set -u
+
+export XDG_CURRENT_DESKTOP="AzureOS:Openbox"
+export XDG_SESSION_DESKTOP="AzureOS"
+export DESKTOP_SESSION="azure"
+export XDG_SESSION_TYPE="x11"
+
+# Bring in the AzureOS skeleton on first login, without overwriting choices
+# a returning user has already made.
+SKEL=/etc/azureos/skel
+if [ -d "$SKEL" ]; then
+  ensure_file() {
+    src="$1"; dst="$2"
+    if [ ! -e "$dst" ] && [ -e "$src" ]; then
+      mkdir -p "$(dirname "$dst")"
+      cp -a "$src" "$dst" 2>/dev/null || true
+    fi
+  }
+  ensure_file "$SKEL/.config/openbox/rc.xml" "$HOME/.config/openbox/rc.xml"
+  ensure_file "$SKEL/.config/openbox/menu.xml" "$HOME/.config/openbox/menu.xml"
+  ensure_file "$SKEL/.config/openbox/autostart" "$HOME/.config/openbox/autostart"
+  ensure_file "$SKEL/.config/tint2/tint2rc" "$HOME/.config/tint2/tint2rc"
+  ensure_file "$SKEL/.config/xsettingsd/xsettingsd.conf" "$HOME/.config/xsettingsd/xsettingsd.conf"
+  ensure_file "$SKEL/.config/rofi/config.rasi" "$HOME/.config/rofi/config.rasi"
+  ensure_file "$SKEL/.config/rofi/azure.rasi" "$HOME/.config/rofi/azure.rasi"
+  ensure_file "$SKEL/.config/azureos/settings.json" "$HOME/.config/azureos/settings.json"
+  ensure_file "$SKEL/.config/plank/dock1/settings" "$HOME/.config/plank/dock1/settings"
+  if [ ! -d "$HOME/.config/plank/dock1/launchers" ]; then
+    mkdir -p "$HOME/.config/plank/dock1/launchers"
+    cp -a "$SKEL/.config/plank/dock1/launchers/." "$HOME/.config/plank/dock1/launchers/" 2>/dev/null || true
+  fi
+fi
+
+if command -v xdg-user-dirs-update >/dev/null 2>&1; then
+  xdg-user-dirs-update >/dev/null 2>&1 || true
+fi
+
+# Sound server and the Windows compatibility layer start quietly with the
+# session. Both are optional; missing services must never block the desktop.
+if command -v pulseaudio >/dev/null 2>&1; then
+  pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || true
+fi
+if command -v wineserver >/dev/null 2>&1; then
+  wineserver -p >/dev/null 2>&1 &
+fi
+
+if command -v xsettingsd >/dev/null 2>&1; then
+  pkill -x xsettingsd >/dev/null 2>&1 || true
+  xsettingsd -c "$HOME/.config/xsettingsd/xsettingsd.conf" >/dev/null 2>&1 &
+fi
+
+WALLPAPER=$(python3 -c 'import sys; sys.path.insert(0,"/usr/local/lib/azureos"); from azureos_core import THEMES, WALLPAPER_DIR, get_settings; s=get_settings(); print(WALLPAPER_DIR / THEMES.get(s.get("theme","Azure"), THEMES["Azure"])["wallpaper"])' 2>/dev/null || true)
+if [ -n "${WALLPAPER:-}" ] && [ -f "$WALLPAPER" ] && command -v feh >/dev/null 2>&1; then
+  feh --no-fehbg --bg-fill "$WALLPAPER" >/dev/null 2>&1 || true
+fi
+
+if command -v numlockx >/dev/null 2>&1; then
+  numlockx on >/dev/null 2>&1 || true
+fi
+
+# A crystal welcome chime once the session has settled.
+( sleep 2; azure-play-sound startup.wav >/dev/null 2>&1 || true ) &
+
+exec openbox-session

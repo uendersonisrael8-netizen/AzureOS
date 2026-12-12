@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Open with Wine
+Name[pt_BR]=Abrir com Wine
+Comment=Run a Windows application with Wine
+Comment[pt_BR]=Execute um aplicativo do Windows com o Wine
+Exec=wine %f
+Icon=azure-wine
+Terminal=false
+StartupNotify=true
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/vnd.microsoft.portable-executable;
+Categories=System;Emulator;

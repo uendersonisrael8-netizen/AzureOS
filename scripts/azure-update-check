@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Quiet AzureOS update checker used at session startup.
+
+Exit codes:
+  0  no update available (or check completed)
+  10 update available
+  1  could not check (network error)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+
+sys.path.insert(0, "/usr/local/lib/azureos")
+
+from azureos_core import (  # noqa: E402
+    CACHE_DIR,
+    is_newer,
+    local_version,
+    notify,
+    remote_version,
+    write_json,
+)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Check for a new AzureOS release")
+    parser.add_argument("--json", action="store_true", help="print a JSON report")
+    parser.add_argument("--quiet", action="store_true", help="only notify once per release")
+    args = parser.parse_args()
+
+    local = local_version()
+    local_text = str(local.get("version", "1.0.0"))
+    try:
+        remote = remote_version()
+    except Exception as exc:  # noqa: BLE001 — offline machines are expected
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc), "local_version": local_text},
+                             ensure_ascii=False))
+        elif not args.quiet:
+            print(f"Não foi possível verificar atualizações: {exc}", file=sys.stderr)
+        return 1
+
+    remote_text = str(remote.get("version", "0"))
+    newer = is_newer(remote_text, local_text)
+    cache_file = CACHE_DIR / "update.json"
+    previous = {}
+    try:
+        previous = json.loads(cache_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        previous = {}
+    report = {
+        "checked_at": int(time.time()),
+        "ok": True,
+        "local_version": local_text,
+        "remote_version": remote_text,
+        "update_available": bool(newer),
+        "codename": remote.get("codename", ""),
+        "changelog": remote.get("changelog", []),
+        "iso_url": remote.get("iso_url", ""),
+        "notified_version": previous.get("notified_version", ""),
+    }
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False))
+    elif not args.quiet:
+        if newer:
+            print(f"Atualização disponível: {remote_text} (instalada: {local_text})")
+        else:
+            print(f"AzureOS {local_text} está atualizado.")
+
+    if newer and args.quiet and previous.get("notified_version") != remote_text:
+        notify("Atualização disponível",
+               f"AzureOS {remote_text} está pronto para instalar no Azure Updater.",
+               "azure-updater")
+        report["notified_version"] = remote_text
+    elif newer:
+        report["notified_version"] = previous.get("notified_version", "")
+
+    try:
+        write_json(cache_file, report)
+    except OSError:
+        pass
+    return 10 if newer else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

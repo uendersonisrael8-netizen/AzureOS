@@ -1,0 +1,19 @@
+configuration {
+    modi: "drun,run,window";
+    width: 680;
+    lines: 11;
+    columns: 1;
+    font: "Cantarell 11";
+    show-icons: true;
+    icon-theme: "Azure";
+    drun-display-format: "{name}";
+    display-drun: "Aplicativos";
+    display-run: "Executar";
+    display-window: "Janelas";
+    drun-match-fields: "name,generic,exec,categories,keywords";
+    disable-history: false;
+    cycle: true;
+    sidebar-mode: false;
+}
+
+@theme "azure"

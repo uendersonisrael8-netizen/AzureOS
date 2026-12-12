@@ -1,0 +1,34 @@
+#!/bin/sh
+# AzureOS session/power actions used by the menu and the power dialog.
+set -eu
+
+action="${1:-}"
+case "$action" in
+  lock)
+    exec azure-lock
+    ;;
+  logout)
+    if command -v openbox >/dev/null 2>&1; then
+      openbox --exit
+    else
+      pkill -TERM -u "$(id -u)" -x openbox 2>/dev/null || true
+    fi
+    ;;
+  suspend)
+    if command -v systemctl >/dev/null 2>&1; then
+      exec systemctl suspend
+    elif command -v pm-suspend >/dev/null 2>&1; then
+      exec pm-suspend
+    fi
+    ;;
+  reboot)
+    exec systemctl reboot
+    ;;
+  shutdown|poweroff)
+    exec systemctl poweroff
+    ;;
+  *)
+    echo "uso: azure-power lock|logout|suspend|reboot|shutdown" >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Turbo RAM
+Name[pt_BR]=Turbo RAM
+Comment=Free memory cache and keep low-RAM machines responsive
+Comment[pt_BR]=Libera o cache de memória e mantém PCs com pouca RAM rápidos
+Exec=azure-turbo-gui
+Icon=azure-turbo
+Terminal=false
+StartupNotify=true
+Categories=System;Settings;
+Keywords=ram;memory;turbo;performance;
+Keywords[pt_BR]=ram;memória;turbo;desempenho;

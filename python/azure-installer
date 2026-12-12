@@ -1,0 +1,714 @@
+#!/usr/bin/env python3
+"""AzureOS Installer — a four-step graphical installer.
+
+The wizard collects language, disk and account details and hands the actual
+work to the polkit-protected ``azure-installer-helper``.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/azureos")
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk, Pango  # noqa: E402
+
+from azureos_core import local_version, memory, run  # noqa: E402
+from azureos_ui import (  # noqa: E402
+    LogView,
+    ProcessRunner,
+    box,
+    button,
+    hero,
+    label,
+    load_css,
+    set_window_icon,
+    setup_gtk,
+    show_error,
+)
+
+LANGUAGES = [
+    {
+        "id": "pt_BR",
+        "native": "Português (Brasil)",
+        "locale": "pt_BR.UTF-8",
+        "keymap": "br",
+        "timezone": "America/Sao_Paulo",
+    },
+    {
+        "id": "en_US",
+        "native": "English (United States)",
+        "locale": "en_US.UTF-8",
+        "keymap": "us",
+        "timezone": "America/New_York",
+    },
+    {
+        "id": "es_ES",
+        "native": "Español",
+        "locale": "es_ES.UTF-8",
+        "keymap": "es",
+        "timezone": "Europe/Madrid",
+    },
+]
+
+STEP_NAMES = ["Boas-vindas", "Disco", "Conta", "Resumo", "Instalação"]
+
+USERNAME_RE = re.compile(r"^[a-z_][a-z0-9_-]{1,31}$")
+HOSTNAME_RE = re.compile(r"^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$")
+
+
+def is_live() -> bool:
+    return Path("/run/live/medium").exists() or Path("/lib/live/mount/medium").exists()
+
+
+def human_size(value: float) -> str:
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if abs(value) < 1000.0:
+            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1000.0
+    return f"{value:.1f} PB"
+
+
+def find_live_device() -> str | None:
+    try:
+        lines = Path("/proc/mounts").read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    target = None
+    for line in lines:
+        fields = line.split()
+        if len(fields) < 2:
+            continue
+        device, mountpoint = fields[0], fields[1]
+        if mountpoint.rstrip("/") in ("/run/live/medium", "/lib/live/mount/medium", "/cdrom"):
+            target = device
+            break
+    if not target or not target.startswith("/dev/"):
+        return None
+    name = Path(target).name
+    while name and name[-1].isdigit():
+        name = name[:-1]
+    if name.endswith("p") and Path(f"/sys/block/{name[:-1]}").exists():
+        name = name[:-1]
+    return name or None
+
+
+def list_disks() -> list[dict]:
+    result = run(["lsblk", "-J", "-b", "-o", "NAME,SIZE,TYPE,MODEL,TRAN,MOUNTPOINTS"])
+    if result.returncode != 0:
+        return []
+    try:
+        payload = json.loads(result.stdout)
+    except ValueError:
+        return []
+    live_root = find_live_device()
+    disks = []
+    for device in payload.get("blockdevices", []):
+        if device.get("type") != "disk":
+            continue
+        name = str(device.get("name", ""))
+        if not name or name.startswith(("loop", "zram", "sr", "md", "dm-")):
+            continue
+        size = float(device.get("size") or 0)
+        children = device.get("children") or []
+        mounts = []
+        for child in children:
+            value = child.get("mountpoints") or []
+            if isinstance(value, list):
+                mounts.extend([m for m in value if m])
+            elif value:
+                mounts.append(value)
+        live = bool(live_root and name == live_root)
+        disks.append({
+            "name": name,
+            "path": f"/dev/{name}",
+            "size": size,
+            "model": (device.get("model") or "Disco").strip() or "Disco",
+            "transport": (device.get("tran") or "").strip(),
+            "mounts": mounts,
+            "live": live,
+            "big_enough": size >= 7.5 * 1000 ** 3,
+        })
+    return disks
+
+
+class InstallerWindow(Gtk.ApplicationWindow):
+    def __init__(self, app: Gtk.Application):
+        super().__init__(application=app, title="Instalar o AzureOS")
+        self.set_default_size(1040, 760)
+        self.set_size_request(900, 640)
+        set_window_icon(self, "azure-installer")
+        self.get_style_context().add_class("azure-window")
+        self.step = 0
+        self.installing = False
+        self.done = False
+        self.disks: list[dict] = []
+        self.selected_disk: dict | None = None
+        self.config_path: str | None = None
+        self.installer_live = is_live()
+
+        header = box(Gtk.Orientation.HORIZONTAL, 12, "app-header")
+        icon_path = Path("/usr/share/icons/Azure/128x128/apps/azure-installer.png")
+        if icon_path.exists():
+            image = Gtk.Image.new_from_file(str(icon_path))
+            image.set_pixel_size(46)
+            header.pack_start(image, False, False, 0)
+        titles = box(Gtk.Orientation.VERTICAL, 1)
+        titles.pack_start(label("Instalar o AzureOS", "app-title"), False, False, 0)
+        titles.pack_start(label("Leve, azul e pronto para o Windows", "app-subtitle"), False, False, 0)
+        header.pack_start(titles, True, True, 0)
+        version = local_version()
+        header.pack_start(label(f"v{version.get('version', '1.0')}", "muted tiny"),
+                          False, False, 0)
+
+        shell = box(Gtk.Orientation.VERTICAL, 0)
+        self.add(shell)
+        shell.pack_start(header, False, False, 0)
+
+        steps_row = box(Gtk.Orientation.HORIZONTAL, 7, "wizard-page")
+        steps_row.set_margin_bottom(0)
+        steps_row.set_margin_top(8)
+        self.step_labels: list[Gtk.Label] = []
+        for index, title in enumerate(STEP_NAMES):
+            pill = label(f"{index + 1}. {title}", "wizard-step")
+            self.step_labels.append(pill)
+            steps_row.pack_start(pill, False, False, 0)
+            if index < len(STEP_NAMES) - 1:
+                steps_row.pack_start(label("›", "muted"), False, False, 0)
+        shell.pack_start(steps_row, False, False, 0)
+
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT)
+        self.stack.set_transition_duration(180)
+        self.stack.set_vexpand(True)
+        shell.pack_start(self.stack, True, True, 0)
+
+        self.stack.add_named(self.page_welcome(), "welcome")
+        self.stack.add_named(self.page_disk(), "disk")
+        self.stack.add_named(self.page_account(), "account")
+        self.stack.add_named(self.page_summary(), "summary")
+        self.stack.add_named(self.page_progress(), "progress")
+
+        footer = box(Gtk.Orientation.HORIZONTAL, 8, "wizard-page")
+        footer.set_margin_top(4)
+        self.cancel_button = button("Cancelar", "process-stop")
+        self.cancel_button.connect("clicked", lambda _b: self.close())
+        footer.pack_start(self.cancel_button, False, False, 0)
+        footer.pack_start(box(Gtk.Orientation.VERTICAL, 0), True, True, 0)
+        self.back_button = button("Voltar", "go-previous")
+        self.back_button.connect("clicked", lambda _b: self.go_back())
+        footer.pack_start(self.back_button, False, False, 0)
+        self.next_button = button("Continuar", "go-next", "suggested-action")
+        self.next_button.connect("clicked", lambda _b: self.go_next())
+        footer.pack_start(self.next_button, False, False, 0)
+        shell.pack_start(footer, False, False, 0)
+
+        self.connect("delete-event", self.on_delete)
+        self.show_all()
+        self.refresh_disks()
+        self.update_chrome()
+
+    # ------------------------------------------------------------------
+    # Pages
+    # ------------------------------------------------------------------
+    def page_welcome(self) -> Gtk.Widget:
+        scroller, content = self._page()
+        content.pack_start(hero(
+            "Bem-vindo ao instalador do AzureOS",
+            "Em poucos passos, o AzureOS 64-bit será gravado no seu disco. "
+            "O instalador apaga o disco escolhido e cria as partições necessárias.",
+            icon="azure-installer"), False, False, 0)
+
+        language_card = box(Gtk.Orientation.VERTICAL, 8, "card")
+        language_card.pack_start(label("Idioma do sistema", "section-title"), False, False, 0)
+        language_card.pack_start(label(
+            "Define o idioma, o teclado e o fuso horário do sistema instalado.",
+            "muted tiny", wrap=True), False, False, 0)
+        group = None
+        self.language_buttons = []
+        for index, language in enumerate(LANGUAGES):
+            radio = Gtk.RadioButton.new_with_label_from_widget(group, language["native"])
+            if group is None:
+                group = radio
+                radio.set_active(index == 0)
+            language_card.pack_start(radio, False, False, 0)
+            self.language_buttons.append(radio)
+        content.pack_start(language_card, False, False, 0)
+
+        if not self.installer_live:
+            warning = box(Gtk.Orientation.VERTICAL, 4, "warning-card")
+            warning.pack_start(label("Execute a partir do ISO do AzureOS", "warning-title"), False, False, 0)
+            warning.pack_start(label(
+                "Este instalador precisa da mídia ao vivo para copiar o sistema. "
+                "Inicie o computador pelo ISO do AzureOS e abra o instalador novamente.",
+                "muted", wrap=True), False, False, 0)
+            content.pack_start(warning, False, False, 0)
+
+        spec = box(Gtk.Orientation.VERTICAL, 4, "card")
+        spec.pack_start(label("Antes de continuar", "section-title"), False, False, 0)
+        for line in (
+            "Você precisa de pelo menos 8 GB de espaço no disco.",
+            "O disco escolhido será completamente apagado.",
+            "Backup de arquivos importantes deve ser feito antes.",
+            "Os drivers e o suporte ao Windows já vêm instalados.",
+        ):
+            spec.pack_start(label("• " + line, "muted", wrap=True), False, False, 0)
+        content.pack_start(spec, False, False, 0)
+        return scroller
+
+    def page_disk(self) -> Gtk.Widget:
+        scroller, content = self._page()
+        self.disk_content = content
+        content.pack_start(hero(
+            "Escolha o disco",
+            "Todo o conteúdo do disco selecionado será substituído pelo AzureOS.",
+            icon="azure-drive"), False, False, 0)
+
+        actions = box(Gtk.Orientation.HORIZONTAL, 8)
+        refresh = button("Atualizar lista", "view-refresh")
+        refresh.connect("clicked", lambda _b: self.refresh_disks())
+        actions.pack_start(refresh, False, False, 0)
+        self.disk_warning = label("", "muted tiny", wrap=True)
+        actions.pack_start(self.disk_warning, True, True, 0)
+        content.pack_start(actions, False, False, 0)
+
+        self.disk_list = box(Gtk.Orientation.VERTICAL, 7)
+        content.pack_start(self.disk_list, False, False, 0)
+
+        info = box(Gtk.Orientation.VERTICAL, 4, "card")
+        info.pack_start(label("Como o AzureOS organiza o disco", "section-title"), False, False, 0)
+        info.pack_start(label(
+            "O instalador cria automaticamente: uma pequena partição de boot BIOS (2 MB), "
+            "uma partição EFI (512 MB) e o sistema em ext4 usando o restante do disco. "
+            "Isso permite inicializar em PCs antigos e modernos, UEFI ou BIOS.",
+            "muted", wrap=True), False, False, 0)
+        content.pack_start(info, False, False, 0)
+        return scroller
+
+    def page_account(self) -> Gtk.Widget:
+        scroller, content = self._page()
+        content.pack_start(hero(
+            "Crie sua conta",
+            "Este será o usuário administrador do AzureOS. Você poderá criar outras contas depois.",
+            icon="avatar-default"), False, False, 0)
+
+        form = box(Gtk.Orientation.VERTICAL, 12, "card")
+        self.fullname_entry = Gtk.Entry()
+        self.fullname_entry.set_placeholder_text("Ex.: Ana Silva")
+        form.pack_start(self._form_field("Seu nome", self.fullname_entry,
+                                         "Aparece na tela de login."), False, False, 0)
+
+        self.username_entry = Gtk.Entry()
+        self.username_entry.set_placeholder_text("azure")
+        self.username_entry.set_text("azure")
+        form.pack_start(self._form_field("Nome de usuário", self.username_entry,
+                                         "Somente letras minúsculas, números, _ e -."), False, False, 0)
+
+        self.hostname_entry = Gtk.Entry()
+        self.hostname_entry.set_placeholder_text("azureos")
+        self.hostname_entry.set_text("azureos")
+        form.pack_start(self._form_field("Nome do computador", self.hostname_entry,
+                                         "Usado na rede local."), False, False, 0)
+
+        self.password_entry = Gtk.Entry()
+        self.password_entry.set_visibility(False)
+        self.password_entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+        form.pack_start(self._form_field("Senha", self.password_entry,
+                                         "Use pelo menos 6 caracteres."), False, False, 0)
+
+        self.confirm_entry = Gtk.Entry()
+        self.confirm_entry.set_visibility(False)
+        self.confirm_entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+        form.pack_start(self._form_field("Confirmar senha", self.confirm_entry, ""), False, False, 0)
+
+        show = Gtk.CheckButton(label="Mostrar senha")
+        show.connect("toggled", lambda widget: (
+            self.password_entry.set_visibility(widget.get_active()),
+            self.confirm_entry.set_visibility(widget.get_active())))
+        form.pack_start(show, False, False, 0)
+        content.pack_start(form, False, False, 0)
+
+        self.account_error = label("", "warning-title", wrap=True)
+        content.pack_start(self.account_error, False, False, 0)
+        return scroller
+
+    def page_summary(self) -> Gtk.Widget:
+        scroller, content = self._page()
+        content.pack_start(hero(
+            "Tudo pronto para instalar",
+            "Confira as escolhas abaixo. A instalação pode levar de 5 a 25 minutos, dependendo do disco.",
+            icon="azure-installer"), False, False, 0)
+
+        self.summary_box = box(Gtk.Orientation.VERTICAL, 7, "card")
+        content.pack_start(self.summary_box, False, False, 0)
+
+        warning = box(Gtk.Orientation.VERTICAL, 5, "warning-card")
+        warning.pack_start(label("O disco será apagado", "warning-title"), False, False, 0)
+        warning.pack_start(label(
+            "Não desligue o computador durante a instalação. Todos os dados do disco escolhido "
+            "serão perdidos, incluindo outros sistemas operacionais.",
+            "muted", wrap=True), False, False, 0)
+        self.agree = Gtk.CheckButton(label="Entendo e quero apagar este disco para instalar o AzureOS")
+        warning.pack_start(self.agree, False, False, 0)
+        self.agree.connect("toggled", lambda _w: self.update_chrome())
+        content.pack_start(warning, False, False, 0)
+        return scroller
+
+    def page_progress(self) -> Gtk.Widget:
+        scroller, content = self._page()
+        self.progress_title = label("Instalando o AzureOS", "wizard-title")
+        content.pack_start(self.progress_title, False, False, 0)
+        self.progress_subtitle = label("Aguarde. Não desligue o computador.", "wizard-subtitle")
+        content.pack_start(self.progress_subtitle, False, False, 0)
+
+        self.progress_bar = Gtk.ProgressBar()
+        self.progress_bar.set_show_text(True)
+        self.progress_bar.set_text("Preparando…")
+        self.progress_bar.set_margin_top(10)
+        content.pack_start(self.progress_bar, False, False, 0)
+
+        self.progress_status = label("Preparando o instalador…", "muted", wrap=True)
+        content.pack_start(self.progress_status, False, False, 0)
+
+        self.log = LogView(300)
+        content.pack_start(self.log, True, True, 0)
+
+        self.done_actions = box(Gtk.Orientation.HORIZONTAL, 8)
+        self.reboot_button = button("Reiniciar agora", "system-reboot", "suggested-action")
+        self.reboot_button.connect("clicked", lambda _b: self.reboot())
+        self.done_actions.pack_start(self.reboot_button, False, False, 0)
+        self.poweroff_button = button("Desligar", "system-shutdown")
+        self.poweroff_button.connect("clicked", lambda _b: self.poweroff())
+        self.done_actions.pack_start(self.poweroff_button, False, False, 0)
+        content.pack_start(self.done_actions, False, False, 0)
+        self.done_actions.set_visible(False)
+        return scroller
+
+    # ------------------------------------------------------------------
+    # Helpers
+    # ------------------------------------------------------------------
+    def _page(self) -> tuple[Gtk.ScrolledWindow, Gtk.Box]:
+        content = box(Gtk.Orientation.VERTICAL, 14, "wizard-page")
+        viewport = Gtk.Viewport()
+        viewport.set_shadow_type(Gtk.ShadowType.NONE)
+        viewport.add(content)
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.add(viewport)
+        return scroller, content
+
+    def _form_field(self, title: str, widget: Gtk.Widget, hint: str) -> Gtk.Box:
+        frame = box(Gtk.Orientation.VERTICAL, 4)
+        frame.pack_start(label(title, "form-label"), False, False, 0)
+        frame.pack_start(widget, False, False, 0)
+        if hint:
+            frame.pack_start(label(hint, "tiny muted"), False, False, 0)
+        return frame
+
+    def selected_language(self) -> dict:
+        for button_widget, language in zip(self.language_buttons, LANGUAGES):
+            if button_widget.get_active():
+                return language
+        return LANGUAGES[0]
+
+    def refresh_disks(self) -> None:
+        self.disks = list_disks()
+        for child in self.disk_list.get_children():
+            self.disk_list.remove(child)
+        group = None
+        self.disk_buttons = []
+        usable = [d for d in self.disks if d["big_enough"] and not d["live"]]
+        for disk in self.disks:
+            card = box(Gtk.Orientation.VERTICAL, 3, "disk-card")
+            row = Gtk.RadioButton.new_with_label_from_widget(
+                group, f"{disk['path']}  —  {human_size(disk['size'])}")
+            if group is None:
+                group = row
+            row.set_sensitive(disk["big_enough"] and not disk["live"])
+            row.connect("toggled", self.on_disk_toggled, disk)
+            card.pack_start(row, False, False, 0)
+            detail_bits = [disk["model"]]
+            if disk["transport"]:
+                detail_bits.append(disk["transport"].upper())
+            if disk["mounts"]:
+                detail_bits.append("montagens: " + ", ".join(disk["mounts"][:3]))
+            if disk["live"]:
+                detail_bits.append("mídia do AzureOS — não pode ser usada")
+            elif not disk["big_enough"]:
+                detail_bits.append("espaço insuficiente (mínimo 8 GB)")
+            card.pack_start(label("  •  ".join(detail_bits), "muted tiny", wrap=True), False, False, 0)
+            self.disk_list.pack_start(card, False, False, 0)
+            self.disk_buttons.append((row, disk))
+        if not self.disks:
+            self.disk_list.pack_start(label("Nenhum disco detectado.", "warning-title"), False, False, 0)
+        elif not usable:
+            self.disk_list.pack_start(label(
+                "Nenhum disco utilizável. Conecte um disco com pelo menos 8 GB livre.",
+                "warning-title", wrap=True), False, False, 0)
+        self.selected_disk = None
+        self.update_chrome()
+        self.disk_list.show_all()
+
+    def on_disk_toggled(self, widget: Gtk.RadioButton, disk: dict) -> None:
+        if widget.get_active():
+            self.selected_disk = disk
+            self.update_chrome()
+
+    def account_data(self) -> tuple[dict | None, str]:
+        fullname = self.fullname_entry.get_text().strip()
+        username = self.username_entry.get_text().strip().lower()
+        hostname = self.hostname_entry.get_text().strip().lower()
+        password = self.password_entry.get_text()
+        confirm = self.confirm_entry.get_text()
+        if not fullname:
+            return None, "Informe seu nome completo."
+        if not USERNAME_RE.match(username):
+            return None, "Nome de usuário inválido: use letras minúsculas, números, _ ou - (2 a 32 caracteres)."
+        if username in ("root", "daemon", "bin", "sys", "sync", "user", "live"):
+            return None, "Escolha outro nome de usuário."
+        if not HOSTNAME_RE.match(hostname):
+            return None, "Nome do computador inválido. Use letras, números e hífen."
+        if len(password) < 6:
+            return None, "A senha precisa ter pelo menos 6 caracteres."
+        if password != confirm:
+            return None, "As senhas não coincidem."
+        return {
+            "fullname": fullname,
+            "username": username,
+            "hostname": hostname,
+            "password": password,
+            "locale": self.selected_language()["locale"],
+            "keymap": self.selected_language()["keymap"],
+            "timezone": self.selected_language()["timezone"],
+            "language": self.selected_language()["id"],
+        }, ""
+
+    def build_summary(self) -> None:
+        for child in self.summary_box.get_children():
+            self.summary_box.remove(child)
+        disk = self.selected_disk
+        account, error = self.account_data()
+        rows = []
+        rows.append(("Sistema", "AzureOS 64-bit (amd64), edição estável"))
+        if disk:
+            rows.append(("Disco", f"{disk['path']} — {human_size(disk['size'])} ({disk['model']})"))
+        else:
+            rows.append(("Disco", "Nenhum disco selecionado"))
+        rows.append(("Idioma", self.selected_language()["native"]))
+        if account:
+            rows.append(("Usuário", f"{account['fullname']} ({account['username']})"))
+            rows.append(("Computador", account["hostname"]))
+        else:
+            rows.append(("Conta", error or "Preencha a conta"))
+        rows.append(("Inicialização", "UEFI e BIOS (GRUB duplo)"))
+        rows.append(("Windows", "Wine64 + Wine32 + winetricks"))
+        for title, value in rows:
+            line = box(Gtk.Orientation.HORIZONTAL, 10)
+            title_label = label(title, "form-label")
+            title_label.set_size_request(110, -1)
+            line.pack_start(title_label, False, False, 0)
+            line.pack_start(label(value, "muted", wrap=True), True, True, 0)
+            self.summary_box.pack_start(line, False, False, 0)
+        self.summary_box.show_all()
+        self.agree.set_active(False)
+
+    # ------------------------------------------------------------------
+    # Navigation
+    # ------------------------------------------------------------------
+    def go_next(self) -> None:
+        if self.installing:
+            return
+        if self.step == 0:
+            if not self.installer_live:
+                show_error(self, "ISO necessário",
+                           "Inicie o computador pelo ISO do AzureOS para instalar o sistema.")
+                return
+        elif self.step == 1:
+            if not self.selected_disk:
+                show_error(self, "Escolha um disco",
+                           "Selecione um disco com pelo menos 8 GB para continuar.")
+                return
+        elif self.step == 2:
+            account, error = self.account_data()
+            if not account:
+                self.account_error.set_text(error)
+                show_error(self, "Revise os dados da conta", error)
+                return
+            self.account_error.set_text("")
+        elif self.step == 3:
+            if not self.agree.get_active():
+                show_error(self, "Confirmação necessária",
+                           "Marque a caixa confirmando que o disco será apagado.")
+                return
+            self.start_install()
+            return
+        self.step = min(self.step + 1, 4)
+        self.show_step()
+
+    def go_back(self) -> None:
+        if self.installing:
+            return
+        self.step = max(0, self.step - 1)
+        self.show_step()
+
+    def show_step(self) -> None:
+        names = ["welcome", "disk", "account", "summary", "progress"]
+        self.stack.set_visible_child_name(names[self.step])
+        if self.step == 3:
+            self.build_summary()
+        self.update_chrome()
+
+    def update_chrome(self) -> None:
+        for index, pill in enumerate(self.step_labels):
+            context = pill.get_style_context()
+            for css in ("active", "done"):
+                context.remove_class(css)
+            if index == self.step:
+                context.add_class("active")
+            elif index < self.step:
+                context.add_class("done")
+        self.cancel_button.set_sensitive(not self.installing)
+        self.back_button.set_sensitive(self.step > 0 and not self.installing)
+        self.back_button.set_label("Voltar")
+        self.next_button.set_visible(self.step < 4)
+        if self.step == 3:
+            ready = bool(self.selected_disk and self.agree.get_active()
+                         and self.account_data()[0] and self.installer_live)
+            self.next_button.set_label("Instalar agora")
+            self.next_button.set_sensitive(ready)
+        elif self.step == 1:
+            self.next_button.set_label("Continuar")
+            self.next_button.set_sensitive(bool(self.selected_disk))
+        else:
+            self.next_button.set_label("Continuar")
+            self.next_button.set_sensitive(not self.installing)
+        if self.step == 4:
+            # A failed install returns to the summary; a finished one cannot.
+            self.back_button.set_sensitive(not self.installing and not self.done)
+
+    def on_delete(self, *_args) -> bool:
+        if self.installing:
+            return True
+        return False
+
+    # ------------------------------------------------------------------
+    # Installation
+    # ------------------------------------------------------------------
+    def start_install(self) -> None:
+        account, error = self.account_data()
+        if not account or not self.selected_disk:
+            show_error(self, "Dados incompletos", error or "Selecione um disco.")
+            return
+        helper = Path("/usr/local/bin/azure-installer-helper")
+        if not helper.exists():
+            show_error(self, "Instalador incompleto",
+                       "O helper de instalação não foi encontrado em /usr/local/bin.")
+            return
+        payload = {
+            "disk": self.selected_disk["path"],
+            "disk_model": self.selected_disk["model"],
+            "version": local_version().get("version", "1.0.0"),
+            **account,
+        }
+        handle, path = tempfile.mkstemp(prefix="azure-install-", suffix=".json")
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            json.dump(payload, stream)
+        os.chmod(path, 0o600)
+        self.config_path = path
+
+        self.installing = True
+        self.step = 4
+        self.show_step()
+        self.log.clear()
+        self.progress_bar.set_fraction(0.0)
+        self.progress_bar.set_text("Iniciando…")
+        self.progress_status.set_text("Solicitando permissão de administrador…")
+        self.runner = ProcessRunner(
+            ["pkexec", str(helper), "--config", path],
+            on_line=self.on_install_line,
+            on_done=self.on_install_done,
+        )
+        self.runner.start()
+
+    def on_install_line(self, line: str) -> None:
+        if line.startswith("PROGRESS "):
+            parts = line.split(" ", 2)
+            if len(parts) >= 2:
+                try:
+                    percent = float(parts[1])
+                except ValueError:
+                    percent = 0.0
+                self.progress_bar.set_fraction(max(0.0, min(1.0, percent / 100.0)))
+                if len(parts) >= 3:
+                    self.progress_bar.set_text(parts[2][:80])
+                    self.progress_status.set_text(parts[2])
+            return
+        if line.startswith("STEP "):
+            self.progress_status.set_text(line[5:].strip())
+            self.log.append(line[5:].strip())
+            return
+        if line.startswith("ERROR "):
+            self.progress_status.set_text(line[6:].strip())
+            self.log.append("ERRO: " + line[6:].strip())
+            return
+        if line.strip():
+            self.log.append(line)
+
+    def on_install_done(self, code: int) -> None:
+        self.installing = False
+        if self.config_path:
+            try:
+                os.unlink(self.config_path)
+            except OSError:
+                pass
+            self.config_path = None
+        if code == 0:
+            self.done = True
+            self.progress_bar.set_fraction(1.0)
+            self.progress_bar.set_text("Instalação concluída")
+            self.progress_title.set_text("AzureOS instalado com sucesso")
+            self.progress_subtitle.set_text(
+                "Remova o ISO ou pendrive e reinicie para usar o sistema instalado.")
+            self.progress_status.set_text(
+                "Tudo pronto! O computador pode ser reiniciado com segurança.")
+            self.done_actions.set_visible(True)
+            self.next_button.set_visible(False)
+        else:
+            self.progress_title.set_text("A instalação não foi concluída")
+            self.progress_subtitle.set_text(
+                "Veja o log abaixo. Você pode tentar novamente reiniciando pelo ISO.")
+            self.progress_status.set_text(
+                "O instalador encontrou um erro. Nenhuma alteração adicional foi feita.")
+            self.back_button.set_sensitive(True)
+            self.back_button.set_label("Voltar ao resumo")
+        self.update_chrome()
+
+    def reboot(self) -> None:
+        subprocess.Popen(["systemctl", "reboot"])
+
+    def poweroff(self) -> None:
+        subprocess.Popen(["systemctl", "poweroff"])
+
+
+def main() -> int:
+    app = setup_gtk("org.azureos.Installer")
+    load_css()
+
+    def activate(_app):
+        window = InstallerWindow(app)
+        window.present()
+
+    app.connect("activate", activate)
+    return app.run(sys.argv)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

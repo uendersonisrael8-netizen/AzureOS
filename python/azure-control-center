@@ -1,0 +1,779 @@
+#!/usr/bin/env python3
+"""Azure Control Center — appearance, sound, performance and system hub."""
+from __future__ import annotations
+
+import os
+import sys
+import threading
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/azureos")
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
+
+from azureos_core import (  # noqa: E402
+    SOUND_DIR,
+    THEMES,
+    apply_animations,
+    apply_sounds,
+    apply_theme,
+    cpu_model,
+    disk_usage,
+    get_settings,
+    have,
+    is_newer,
+    kernel,
+    local_version,
+    memory,
+    notify,
+    remote_version,
+    save_settings,
+    spawn,
+    uptime_text,
+)
+from azureos_ui import (  # noqa: E402
+    LogView,
+    ProcessRunner,
+    app_header,
+    box,
+    button,
+    card,
+    clear_box,
+    hero,
+    human_bytes,
+    label,
+    load_css,
+    pill,
+    scrolled_vbox,
+    set_window_icon,
+    setup_gtk,
+    show_error,
+    show_info,
+    stat_card,
+    switch_row,
+    theme_swatch,
+)
+
+TABS = [
+    ("overview", "Visão geral", "go-home"),
+    ("appearance", "Aparência", "applications-graphics"),
+    ("sound", "Som", "audio-volume-high"),
+    ("animations", "Animações", "azure-animations"),
+    ("system", "Sistema", "computer"),
+    ("store", "Loja de apps", "azure-store"),
+    ("drivers", "Drivers", "azure-driver"),
+    ("update", "Atualizações", "azure-updater"),
+    ("about", "Sobre", "azureos-logo"),
+]
+
+
+def is_live() -> bool:
+    return Path("/run/live/medium").exists() or Path("/lib/live/mount/medium").exists()
+
+
+class CommandDialog(Gtk.Dialog):
+    """Small dialog that runs a command and streams its output."""
+
+    def __init__(self, parent, title: str, command: list[str], on_done=None):
+        super().__init__(title=title, transient_for=parent, modal=True)
+        self.set_default_size(680, 390)
+        self.on_done = on_done
+        self.get_content_area().set_spacing(9)
+        self.get_content_area().set_margin_start(16)
+        self.get_content_area().set_margin_end(16)
+        self.get_content_area().set_margin_top(10)
+        self.get_content_area().set_margin_bottom(10)
+        self.get_content_area().pack_start(label(title, "title-2"), False, False, 0)
+        self.status = label("Executando…", "muted tiny")
+        self.get_content_area().pack_start(self.status, False, False, 0)
+        spinner = Gtk.Spinner()
+        spinner.start()
+        self.get_content_area().pack_start(spinner, False, False, 0)
+        self.log = LogView(220)
+        self.get_content_area().pack_start(self.log, True, True, 0)
+        close = self.add_button("Fechar", Gtk.ResponseType.CLOSE)
+        close.set_sensitive(False)
+        self.connect("response", lambda *_: self.destroy())
+        self.show_all()
+        ProcessRunner(command, on_line=self.log.append, on_done=self._done).start()
+
+    def _done(self, code: int) -> None:
+        self.status.set_text("Concluído com sucesso." if code == 0 else f"Falhou (código {code}).")
+        for widget in self.get_action_area().get_children():
+            widget.set_sensitive(True)
+        if self.on_done:
+            self.on_done(code)
+
+
+class ControlCenter(Gtk.ApplicationWindow):
+    def __init__(self, app: Gtk.Application, initial_tab: str | None = None):
+        super().__init__(application=app, title="Azure Control Center")
+        self.set_default_size(1080, 740)
+        self.set_size_request(880, 600)
+        set_window_icon(self, "azure-control-center")
+        self.get_style_context().add_class("azure-window")
+        self.initial_tab = initial_tab or "overview"
+        self._nav_guard = False
+        self._theme_buttons: dict[str, Gtk.Widget] = {}
+        self._update_remote = None
+        self._mem_values: list[Gtk.Label] = []
+        self._mem_hints: list[Gtk.Label] = []
+        self._mem_bars: list[Gtk.ProgressBar] = []
+        self._cpu_values: list[Gtk.Label] = []
+        self._cpu_hints: list[Gtk.Label] = []
+        self._disk_values: list[Gtk.Label] = []
+        self._disk_hints: list[Gtk.Label] = []
+        self._disk_bars: list[Gtk.ProgressBar] = []
+        self._uptime_labels: list[Gtk.Label] = []
+        self._zram_labels: list[Gtk.Label] = []
+
+        outer = box(Gtk.Orientation.VERTICAL, 0)
+        self.add(outer)
+        outer.pack_start(app_header("Azure Control Center",
+                                    "Aparência, som, desempenho e atualizações",
+                                    icon="azure-control-center"), False, False, 0)
+
+        columns = box(Gtk.Orientation.HORIZONTAL, 0)
+        outer.pack_start(columns, True, True, 0)
+
+        sidebar = box(Gtk.Orientation.VERTICAL, 4, "sidebar")
+        sidebar.set_size_request(222, -1)
+        sidebar.set_margin_start(12)
+        sidebar.set_margin_top(12)
+        sidebar.set_margin_bottom(12)
+        columns.pack_start(sidebar, False, False, 0)
+
+        brand = box(Gtk.Orientation.HORIZONTAL, 9)
+        logo_path = Path("/usr/share/icons/Azure/64x64/apps/azureos-logo.png")
+        if logo_path.exists():
+            image = Gtk.Image.new_from_file(str(logo_path))
+            image.set_pixel_size(34)
+            brand.pack_start(image, False, False, 0)
+        brand_text = box(Gtk.Orientation.VERTICAL, 0)
+        brand_text.pack_start(label("AzureOS", "title-3"), False, False, 0)
+        brand_text.pack_start(label(local_version().get("codename", "Azure Wave"), "tiny muted"),
+                              False, False, 0)
+        brand.pack_start(brand_text, False, False, 0)
+        brand.set_margin_bottom(8)
+        sidebar.pack_start(brand, False, False, 0)
+
+        self.nav: dict[str, Gtk.ToggleButton] = {}
+        for key, title, icon_name in TABS:
+            toggle = Gtk.ToggleButton()
+            row = box(Gtk.Orientation.HORIZONTAL, 9)
+            image = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.BUTTON)
+            row.pack_start(image, False, False, 0)
+            row.pack_start(label(title, "nav-label"), False, False, 0)
+            toggle.add(row)
+            toggle.get_style_context().add_class("nav-button")
+            toggle.connect("toggled", self._on_nav, key)
+            sidebar.pack_start(toggle, False, False, 0)
+            self.nav[key] = toggle
+
+        sidebar.pack_start(box(Gtk.Orientation.VERTICAL, 0), True, True, 0)
+
+        side_card = box(Gtk.Orientation.VERTICAL, 4, "card")
+        side_card.pack_start(label("MEMÓRIA DO SISTEMA", "stat-label"), False, False, 0)
+        self.side_mem = label("—", "title-3")
+        side_card.pack_start(self.side_mem, False, False, 0)
+        self.side_mem_bar = Gtk.ProgressBar()
+        self.side_mem_bar.set_show_text(False)
+        self.side_mem_bar.set_margin_top(4)
+        side_card.pack_start(self.side_mem_bar, False, False, 0)
+        self.side_hint = label("", "tiny muted", wrap=True)
+        side_card.pack_start(self.side_hint, False, False, 0)
+        turbo = button("Turbo RAM", "azure-turbo", "suggested-action")
+        turbo.connect("clicked", lambda _b: self.open_turbo())
+        turbo.set_margin_top(6)
+        side_card.pack_start(turbo, False, False, 0)
+        sidebar.pack_start(side_card, False, False, 0)
+
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.stack.set_transition_duration(160)
+        self.stack.set_hexpand(True)
+        columns.pack_start(self.stack, True, True, 0)
+
+        builders = {
+            "overview": self.page_overview,
+            "appearance": self.page_appearance,
+            "sound": self.page_sound,
+            "animations": self.page_animations,
+            "system": self.page_system,
+            "store": self.page_store,
+            "drivers": self.page_drivers,
+            "update": self.page_update,
+            "about": self.page_about,
+        }
+        for key, _title, _icon in TABS:
+            scroller, content = scrolled_vbox(14, 20)
+            builders[key](content)
+            self.stack.add_titled(scroller, key, _title)
+
+        self.show_all()
+        self.select_tab(self.initial_tab)
+        self.refresh_stats()
+        GLib.timeout_add(3000, self._tick)
+
+    # ------------------------------------------------------------------
+    # Navigation and refresh
+    # ------------------------------------------------------------------
+    def select_tab(self, key: str) -> None:
+        if key not in self.nav:
+            key = "overview"
+        self._nav_guard = True
+        for name, widget in self.nav.items():
+            widget.set_active(name == key)
+        self._nav_guard = False
+        self.stack.set_visible_child_name(key)
+
+    def _on_nav(self, widget: Gtk.ToggleButton, key: str) -> None:
+        if self._nav_guard:
+            return
+        if widget.get_active():
+            self._nav_guard = True
+            for name, other in self.nav.items():
+                if name != key:
+                    other.set_active(False)
+            self._nav_guard = False
+            self.stack.set_visible_child_name(key)
+            if key == "update" and self._update_remote is None:
+                self.check_updates()
+        else:
+            widget.set_active(True)
+
+    def _tick(self) -> bool:
+        self.refresh_stats()
+        return True
+
+    def refresh_stats(self) -> None:
+        mem = memory()
+        if hasattr(self, "side_mem"):
+            self.side_mem.set_text(f"{mem.percent:.0f}% usada")
+            self.side_mem_bar.set_fraction(max(0.0, min(1.0, mem.percent / 100.0)))
+            self.side_hint.set_text(
+                f"{mem.used_mb:.0f} MB de {mem.total_mb:.0f} MB"
+                + (f"  •  zram {mem.swap_used_mb:.0f} MB" if mem.swap_total_mb else "")
+            )
+        for widget in self._mem_values:
+            widget.set_text(f"{mem.percent:.0f}%")
+        for widget in self._mem_hints:
+            widget.set_text(f"{mem.available_mb:.0f} MB disponíveis de {mem.total_mb:.0f} MB")
+        for widget in self._mem_bars:
+            widget.set_fraction(max(0.0, min(1.0, mem.percent / 100.0)))
+            widget.set_text(f"{mem.percent:.0f}% em uso")
+        load = os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0
+        cores = os.cpu_count() or 1
+        cpu_pct = max(0.0, min(100.0, load / cores * 100.0))
+        for widget in self._cpu_values:
+            widget.set_text(f"{cpu_pct:.0f}%")
+        for widget in self._cpu_hints:
+            widget.set_text(f"carga {load:.2f} em {cores} núcleo(s)")
+        used_disk, total_disk, disk_pct = disk_usage("/")
+        for widget in self._disk_values:
+            widget.set_text(f"{disk_pct:.0f}%")
+        for widget in self._disk_hints:
+            widget.set_text(f"{used_disk:.1f} GB de {total_disk:.1f} GB")
+        for widget in self._disk_bars:
+            widget.set_fraction(max(0.0, min(1.0, disk_pct / 100.0)))
+        for widget in self._uptime_labels:
+            widget.set_text(uptime_text())
+        zram_text = "inativo"
+        zram_path = Path("/sys/block/zram0/disksize")
+        if zram_path.exists():
+            try:
+                zram_text = f"{int(zram_path.read_text().strip()) / 1e9:.1f} GB"
+            except (OSError, ValueError):
+                zram_text = "ativo"
+        for widget in self._zram_labels:
+            widget.set_text(zram_text)
+
+    # ------------------------------------------------------------------
+    # Pages
+    # ------------------------------------------------------------------
+    def page_overview(self, content: Gtk.Box) -> None:
+        version = local_version()
+        content.pack_start(hero(
+            f"Bem-vindo ao AzureOS {version.get('version', '1.0')}",
+            "Seu sistema leve e azul. Ajuste a aparência, libere memória e mantenha tudo atualizado.",
+            icon="azureos-logo"), False, False, 0)
+
+        cards = box(Gtk.Orientation.HORIZONTAL, 10)
+        mem_card = stat_card("Memória", "—", "")
+        self._mem_values.append(mem_card.get_children()[1])
+        self._mem_hints.append(mem_card.get_children()[2])
+        cpu_card = stat_card("CPU", "—", "")
+        self._cpu_values.append(cpu_card.get_children()[1])
+        self._cpu_hints.append(cpu_card.get_children()[2])
+        disk_card = stat_card("Disco", "—", "")
+        self._disk_values.append(disk_card.get_children()[1])
+        self._disk_hints.append(disk_card.get_children()[2])
+        uptime_card = stat_card("Sessão ligada há", "—", "tempo de atividade")
+        self._uptime_labels.append(uptime_card.get_children()[1])
+        for widget in (mem_card, cpu_card, disk_card, uptime_card):
+            cards.pack_start(widget, True, True, 0)
+        content.pack_start(cards, False, False, 0)
+
+        content.pack_start(label("Ações rápidas", "section-title"), False, False, 0)
+        grid = Gtk.Grid(column_spacing=10, row_spacing=10)
+        grid.set_column_homogeneous(True)
+        tiles = [
+            ("Turbo RAM", "Libere cache e respire", "azure-turbo", self.open_turbo),
+            ("Azure Store", "Instale apps e codecs", "azure-store", lambda: self.launch("azure-store")),
+            ("Drivers", "Firmware e placas de vídeo", "azure-driver",
+             lambda: self.launch("azure-driver-manager")),
+            ("Atualizações", "Versão e novidades", "azure-updater", self.open_updater),
+        ]
+        if is_live():
+            tiles.append(("Instalar o AzureOS", "Grave no disco", "azure-installer",
+                          lambda: self.launch("azure-installer")))
+        for index, (title, subtitle, icon_name, callback) in enumerate(tiles):
+            grid.attach(self._quick_tile(title, subtitle, icon_name, callback), index % 3,
+                        index // 3, 1, 1)
+        content.pack_start(grid, False, False, 0)
+
+        info = box(Gtk.Orientation.VERTICAL, 5, "card")
+        info.pack_start(label("Este computador", "section-title"), False, False, 0)
+        info.pack_start(label(cpu_model(), "muted", wrap=True), False, False, 0)
+        info.pack_start(label(
+            f"Kernel {kernel()}  •  {memory().total_mb:.0f} MB de RAM  •  "
+            f"AzureOS {version.get('version', '1.0')} “{version.get('codename', 'Azure Wave')}”",
+            "tiny muted", wrap=True), False, False, 0)
+        content.pack_start(info, False, False, 0)
+
+    def _quick_tile(self, title: str, subtitle: str, icon_name: str, callback) -> Gtk.Widget:
+        tile = Gtk.EventBox()
+        tile.set_visible_window(False)
+        inner = box(Gtk.Orientation.VERTICAL, 3, "quick-tile")
+        inner.set_margin_top(2)
+        image_path = Path(f"/usr/share/icons/Azure/64x64/apps/{icon_name}.png")
+        if image_path.exists():
+            image = Gtk.Image.new_from_file(str(image_path))
+            image.set_pixel_size(34)
+            inner.pack_start(image, False, False, 0)
+        else:
+            image = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.DIALOG)
+            inner.pack_start(image, False, False, 0)
+        inner.pack_start(label(title, "quick-title"), False, False, 0)
+        inner.pack_start(label(subtitle, "quick-sub", wrap=True), False, False, 0)
+        tile.add(inner)
+        tile.connect("button-press-event", lambda _w, _e: callback())
+        tile.set_cursor(Gdk.Cursor.new_from_name(Gdk.Display.get_default(), "pointer"))
+        return tile
+
+    def page_appearance(self, content: Gtk.Box) -> None:
+        content.pack_start(hero(
+            "Aparência Azure Glass",
+            "Vidro azul profundo, inspirado no Frutiger Aero e no macOS. "
+            "A mudança é aplicada na hora em todas as janelas.",
+            icon="azure-wallpaper"), False, False, 0)
+
+        content.pack_start(label("Tema do sistema", "section-title"), False, False, 0)
+        row = box(Gtk.Orientation.HORIZONTAL, 10)
+        current = get_settings().get("theme", "Azure")
+        for key in THEMES:
+            wrapper = Gtk.EventBox()
+            wrapper.set_visible_window(False)
+            inner = theme_swatch(key)
+            if key == current:
+                inner.get_style_context().add_class("theme-selected")
+            wrapper.add(inner)
+            wrapper.set_cursor(Gdk.Cursor.new_from_name(Gdk.Display.get_default(), "pointer"))
+            wrapper.connect("button-press-event", lambda _w, _e, k=key: self.apply_theme(k))
+            self._theme_buttons[key] = inner
+            row.pack_start(wrapper, True, True, 0)
+        content.pack_start(row, False, False, 0)
+
+        buttons = box(Gtk.Orientation.HORIZONTAL, 8)
+        reset = button("Restaurar o tema Azure", "edit-undo")
+        reset.connect("clicked", lambda _b: self.apply_theme("Azure"))
+        buttons.pack_start(reset, False, False, 0)
+        wallpapers = button("Escolher papel de parede", "azure-wallpaper")
+        wallpapers.connect("clicked", lambda _b: self.launch("azure-wallpaper-picker")
+                           if have("azure-wallpaper-picker") else notify(
+                               "Papel de parede", "O tema define o papel de parede do AzureOS."))
+        buttons.pack_start(wallpapers, False, False, 0)
+        content.pack_start(buttons, False, False, 0)
+
+        note = box(Gtk.Orientation.VERTICAL, 4, "card")
+        note.pack_start(label("Feito para 256 MB", "title-3"), False, False, 0)
+        note.pack_start(label(
+            "Os temas usam gradientes e transparências leves, sem blur pesado. "
+            "Se a máquina ficar lenta, desative as animações na aba Animações.",
+            "muted", wrap=True), False, False, 0)
+        content.pack_start(note, False, False, 0)
+
+    def page_sound(self, content: Gtk.Box) -> None:
+        content.pack_start(hero(
+            "Som de cristal e água",
+            "Cliques suaves, sinos de notificação e o som de inicialização do AzureOS.",
+            icon="azure-sound"), False, False, 0)
+
+        settings = get_settings()
+        row, toggle = switch_row(
+            "Efeitos sonoros",
+            "Sons do sistema para abrir janelas, notificações e eventos.",
+            bool(settings.get("sounds", True)), self.toggle_sounds)
+        content.pack_start(row, False, False, 0)
+
+        content.pack_start(label("Testar sons", "section-title"), False, False, 0)
+        previews = box(Gtk.Orientation.HORIZONTAL, 8)
+        for title, sound in (("Clique", "click.wav"), ("Notificação", "notify.wav"),
+                             ("Inicialização", "startup.wav")):
+            widget = button(title, "audio-volume-high")
+            widget.connect("clicked", lambda _b, s=sound: self.preview_sound(s))
+            previews.pack_start(widget, False, False, 0)
+        content.pack_start(previews, False, False, 0)
+
+        mixer = box(Gtk.Orientation.HORIZONTAL, 8)
+        mix = button("Abrir mixer de áudio", "audio-card")
+        mix.connect("clicked", lambda _b: self.launch("pavucontrol"))
+        mixer.pack_start(mix, False, False, 0)
+        content.pack_start(mixer, False, False, 0)
+
+        note = box(Gtk.Orientation.VERTICAL, 4, "card")
+        note.pack_start(label("Por que sons importam", "title-3"), False, False, 0)
+        note.pack_start(label(
+            "O tema Azure usa WAVs curtos, gerados para o AzureOS, que quase não consomem CPU "
+            "nem memória. Tudo pode ser desligado com um clique.",
+            "muted", wrap=True), False, False, 0)
+        content.pack_start(note, False, False, 0)
+
+    def page_animations(self, content: Gtk.Box) -> None:
+        content.pack_start(hero(
+            "Animações estilo macOS",
+            "Zoom e fade nas janelas com o Picom 12 e backend XRender — leve até em placas antigas.",
+            icon="azure-animations"), False, False, 0)
+
+        settings = get_settings()
+        row, toggle = switch_row(
+            "Animações de janelas",
+            "Abrir, fechar e minimizar com zoom/fade. Desligue para ganhar ainda mais velocidade.",
+            bool(settings.get("animations", True)), self.toggle_animations)
+        content.pack_start(row, False, False, 0)
+
+        content.pack_start(label("Compositor", "section-title"), False, False, 0)
+        actions = box(Gtk.Orientation.HORIZONTAL, 8)
+        restart = button("Reiniciar compositor", "view-refresh")
+        restart.connect("clicked", lambda _b: self.restart_compositor())
+        actions.pack_start(restart, False, False, 0)
+        content.pack_start(actions, False, False, 0)
+
+        note = box(Gtk.Orientation.VERTICAL, 4, "warn-card" if False else "card")
+        note.pack_start(label("Se a tela piscar ou travar", "title-3"), False, False, 0)
+        note.pack_start(label(
+            "Desative as animações. O AzureOS reinicia o Picom no perfil seguro, sem efeitos, "
+            "mantendo a transparência das janelas desligada para máxima compatibilidade.",
+            "muted", wrap=True), False, False, 0)
+        content.pack_start(note, False, False, 0)
+
+    def page_system(self, content: Gtk.Box) -> None:
+        content.pack_start(hero(
+            "Saúde do sistema",
+            "Memória, disco e Turbo RAM em um só lugar.",
+            icon="azure-settings"), False, False, 0)
+
+        mem_card = box(Gtk.Orientation.VERTICAL, 5, "card")
+        mem_card.pack_start(label("Memória em uso", "section-title"), False, False, 0)
+        mem_bar = Gtk.ProgressBar()
+        mem_bar.set_show_text(True)
+        mem_card.pack_start(mem_bar, False, False, 0)
+        self._mem_bars.append(mem_bar)
+        mem_hint = label("", "muted tiny")
+        self._mem_hints.append(mem_hint)
+        mem_card.pack_start(mem_hint, False, False, 0)
+        mem_actions = box(Gtk.Orientation.HORIZONTAL, 8)
+        turbo = button("Liberar memória agora", "azure-turbo", "suggested-action")
+        turbo.connect("clicked", lambda _b: self.run_turbo())
+        mem_actions.pack_start(turbo, False, False, 0)
+        monitor = button("Monitor de processos", "utilities-system-monitor")
+        monitor.connect("clicked", lambda _b: self.launch("lxtask"))
+        mem_actions.pack_start(monitor, False, False, 0)
+        mem_card.pack_start(mem_actions, False, False, 0)
+        content.pack_start(mem_card, False, False, 0)
+
+        settings = get_settings()
+        auto_row, _auto_toggle = switch_row(
+            "Turbo automático",
+            "Libera cache quando a memória disponível fica abaixo de 12%.",
+            bool(settings.get("turbo_auto", False)), self.toggle_turbo_auto)
+        content.pack_start(auto_row, False, False, 0)
+
+        disk_card = box(Gtk.Orientation.VERTICAL, 5, "card")
+        disk_card.pack_start(label("Disco do sistema", "section-title"), False, False, 0)
+        disk_bar = Gtk.ProgressBar()
+        disk_bar.set_show_text(False)
+        disk_card.pack_start(disk_bar, False, False, 0)
+        self._disk_bars.append(disk_bar)
+        disk_hint = label("", "muted tiny")
+        self._disk_hints.append(disk_hint)
+        disk_card.pack_start(disk_hint, False, False, 0)
+        content.pack_start(disk_card, False, False, 0)
+
+        stats = box(Gtk.Orientation.HORIZONTAL, 10)
+        for title, key, hint in (
+            ("Swap / zram", "zram", "compressão de memória"),
+            ("Kernel", "kernel", kernel()),
+            ("Processador", "cpu", cpu_model()),
+        ):
+            tile = box(Gtk.Orientation.VERTICAL, 2, "card")
+            tile.pack_start(label(title.upper(), "stat-label"), False, False, 0)
+            if key == "kernel":
+                tile.pack_start(label(kernel(), "title-3", wrap=True), False, False, 0)
+            elif key == "cpu":
+                tile.pack_start(label(cpu_model(), "title-3", wrap=True), False, False, 0)
+            else:
+                value = label("—", "title-3")
+                self._zram_labels.append(value)
+                tile.pack_start(value, False, False, 0)
+            tile.pack_start(label(hint, "tiny muted", wrap=True), False, False, 0)
+            stats.pack_start(tile, True, True, 0)
+        content.pack_start(stats, False, False, 0)
+
+    def page_store(self, content: Gtk.Box) -> None:
+        content.pack_start(hero(
+            "Azure Store",
+            "Um catálogo enxuto: navegadores, codecs, ferramentas e componentes do Wine. "
+            "Nada de lojas pesadas — só o que você precisa.",
+            icon="azure-store"), False, False, 0)
+        featured = box(Gtk.Orientation.VERTICAL, 6, "card")
+        featured.pack_start(label("Destaques do catálogo", "section-title"), False, False, 0)
+        for text in ("Firefox ESR e Chromium", "Codecs de vídeo completos",
+                     "Visual C++ e DirectX 9 para Wine", "Geany, GIMP, VLC e GParted"):
+            featured.pack_start(label("• " + text, "muted"), False, False, 0)
+        content.pack_start(featured, False, False, 0)
+        open_button = button("Abrir o Azure Store", "azure-store", "suggested-action")
+        open_button.connect("clicked", lambda _b: self.launch("azure-store"))
+        content.pack_start(open_button, False, False, 0)
+
+    def page_drivers(self, content: Gtk.Box) -> None:
+        content.pack_start(hero(
+            "Azure Driver Manager",
+            "Detecta seu hardware e recomenda firmware, microcódigo e drivers pelos "
+            "repositórios oficiais do Debian.",
+            icon="azure-driver"), False, False, 0)
+        body = box(Gtk.Orientation.VERTICAL, 6, "card")
+        body.pack_start(label("O que ele faz", "section-title"), False, False, 0)
+        for text in (
+            "Lista dispositivos PCI e USB com driver em uso",
+            "Sugere firmware Wi-Fi, GPU e microcódigo Intel/AMD",
+            "Instala com autenticação do PolicyKit",
+            "Gera um relatório para copiar e pedir ajuda",
+        ):
+            body.pack_start(label("• " + text, "muted"), False, False, 0)
+        content.pack_start(body, False, False, 0)
+        open_button = button("Abrir o Driver Manager", "azure-driver", "suggested-action")
+        open_button.connect("clicked", lambda _b: self.launch("azure-driver-manager"))
+        content.pack_start(open_button, False, False, 0)
+
+    def page_update(self, content: Gtk.Box) -> None:
+        version = local_version()
+        content.pack_start(hero(
+            "Azure Updater",
+            "Verifica o version.json no GitHub e aplica pacotes + camada AzureOS com um clique.",
+            icon="azure-updater"), False, False, 0)
+
+        current = box(Gtk.Orientation.HORIZONTAL, 12, "card")
+        current.pack_start(label("Versão instalada", "form-label"), False, False, 0)
+        current.pack_start(label(f"{version.get('version', '1.0')} — {version.get('codename', 'Azure Wave')}",
+                                 "update-version"), False, False, 0)
+        content.pack_start(current, False, False, 0)
+
+        self.update_status = label("Clique em verificar para consultar o GitHub.", "muted", wrap=True)
+        content.pack_start(self.update_status, False, False, 0)
+
+        actions = box(Gtk.Orientation.HORIZONTAL, 8)
+        check = button("Verificar atualizações", "view-refresh")
+        check.connect("clicked", lambda _b: self.check_updates())
+        actions.pack_start(check, False, False, 0)
+        updater = button("Abrir o Azure Updater", "azure-updater", "suggested-action")
+        updater.connect("clicked", lambda _b: self.open_updater())
+        actions.pack_start(updater, False, False, 0)
+        content.pack_start(actions, False, False, 0)
+
+        content.pack_start(label("Novidades da versão mais recente", "section-title"), False, False, 0)
+        self.changelog_box = box(Gtk.Orientation.VERTICAL, 4, "card")
+        self.changelog_box.pack_start(label("Verifique para carregar o changelog.", "muted tiny"),
+                                      False, False, 0)
+        content.pack_start(self.changelog_box, False, False, 0)
+
+    def page_about(self, content: Gtk.Box) -> None:
+        version = local_version()
+        frame = box(Gtk.Orientation.HORIZONTAL, 18, "hero")
+        logo_path = Path("/usr/share/icons/Azure/256x256/apps/azureos-logo.png")
+        if logo_path.exists():
+            image = Gtk.Image.new_from_file(str(logo_path))
+            image.set_pixel_size(110)
+            frame.pack_start(image, False, False, 0)
+        text = box(Gtk.Orientation.VERTICAL, 4)
+        text.pack_start(label("AzureOS", "hero-title"), False, False, 0)
+        text.pack_start(label(f"Versão {version.get('version', '1.0')} — {version.get('codename', 'Azure Wave')}",
+                              "hero-subtitle"), False, False, 0)
+        text.pack_start(label("Linux 64-bit leve, azul e compatível com Windows.", "muted", wrap=True),
+                        False, False, 0)
+        frame.pack_start(text, True, True, 0)
+        content.pack_start(frame, False, False, 0)
+
+        details = box(Gtk.Orientation.VERTICAL, 6, "card")
+        details.pack_start(label("Ficha técnica", "section-title"), False, False, 0)
+        for title, value in (
+            ("Base", "Debian 12 Bookworm amd64 + desktop enxuto inspirado no antiX"),
+            ("Desktop", "Openbox, Tint2, Plank, Rofi e Picom 12"),
+            ("Memória alvo", "256 MB para sessão ociosa; zram e earlyoom incluídos"),
+            ("Windows", "Wine 8 (wine64 + wine32), winetricks e binfmt"),
+            ("Atualizações", "version.json no GitHub + pacotes Debian"),
+        ):
+            line = box(Gtk.Orientation.HORIZONTAL, 8)
+            line.pack_start(label(title, "form-label"), False, False, 0)
+            line.pack_start(label(value, "muted", wrap=True), True, True, 0)
+            details.pack_start(line, False, False, 0)
+        content.pack_start(details, False, False, 0)
+
+        links = box(Gtk.Orientation.HORIZONTAL, 8)
+        repo = version.get("repo", "uendersonisrael8-netizen/AzureOS")
+        links.pack_start(Gtk.LinkButton.new_with_label(f"https://github.com/{repo}", "GitHub"), False, False, 0)
+        links.pack_start(Gtk.LinkButton.new_with_label(
+            "https://github.com/uendersonisrael8-netizen/AzureOS/releases", "Releases"), False, False, 0)
+        content.pack_start(links, False, False, 0)
+
+        license_note = label(
+            "AzureOS é software livre sob a licença MIT. Debian e os componentes de terceiros "
+            "mantêm suas próprias licenças. “AzureOS” não é afiliado à Microsoft.",
+            "tiny muted", wrap=True)
+        content.pack_start(license_note, False, False, 0)
+
+    # ------------------------------------------------------------------
+    # Actions
+    # ------------------------------------------------------------------
+    def apply_theme(self, key: str) -> None:
+        errors = apply_theme(key)
+        for name, widget in self._theme_buttons.items():
+            context = widget.get_style_context()
+            if name == key:
+                context.add_class("theme-selected")
+            else:
+                context.remove_class("theme-selected")
+        if errors:
+            show_error(self, "Tema aplicado com avisos", "\n".join(errors))
+        else:
+            notify("Aparência atualizada", THEMES[key]["label"], "azure-wallpaper")
+
+    def preview_sound(self, filename: str) -> None:
+        path = SOUND_DIR / filename
+        if not path.exists():
+            show_error(self, "Som ausente", f"O arquivo {path} não foi encontrado.")
+            return
+        if have("paplay"):
+            spawn(["paplay", str(path)])
+        elif have("aplay"):
+            spawn(["aplay", "-q", str(path)])
+
+    def toggle_sounds(self, active: bool) -> None:
+        apply_sounds(active)
+        if active:
+            self.preview_sound("notify.wav")
+
+    def toggle_animations(self, active: bool) -> None:
+        apply_animations(active)
+        notify("Animações", "Ativadas." if active else "Desativadas.",
+               "azure-animations")
+
+    def toggle_turbo_auto(self, active: bool) -> None:
+        from azureos_core import apply_turbo_auto
+        ok, message = apply_turbo_auto(active)
+        if not ok:
+            show_error(self, "Turbo automático", message)
+        else:
+            notify("Turbo automático", message, "azure-turbo")
+
+    def restart_compositor(self) -> None:
+        from azureos_core import restart_picom
+        if restart_picom():
+            notify("Compositor reiniciado", "Picom está ativo novamente.", "azure-animations")
+        else:
+            show_error(self, "Compositor indisponível",
+                       "O Picom não pôde ser iniciado. Verifique o log da sessão.")
+
+    def open_turbo(self) -> None:
+        self.launch("azure-turbo-gui")
+
+    def open_updater(self) -> None:
+        self.launch("azure-updater")
+
+    def run_turbo(self) -> None:
+        dialog = CommandDialog(self, "Turbo RAM", ["pkexec", "/usr/local/bin/azure-turbo"],
+                               on_done=lambda _code: self.refresh_stats())
+        dialog.show_all()
+
+    def launch(self, command: str) -> None:
+        if not have(command):
+            show_error(self, "Aplicativo ausente",
+                       f"{command} não foi encontrado. Execute o Azure Updater para restaurar os apps.")
+            return
+        spawn([command])
+
+    def check_updates(self) -> None:
+        self.update_status.set_text("Consultando o GitHub…")
+        threading.Thread(target=self._check_worker, daemon=True).start()
+
+    def _check_worker(self) -> None:
+        try:
+            remote = remote_version()
+            error = None
+        except Exception as exc:  # network errors are expected on offline machines
+            remote, error = None, str(exc)
+        GLib.idle_add(self._check_done, remote, error)
+
+    def _check_done(self, remote, error) -> bool:
+        if error or not remote:
+            self.update_status.set_text(
+                "Não foi possível consultar o GitHub. Verifique sua conexão e tente novamente."
+            )
+            return False
+        self._update_remote = remote
+        local = local_version().get("version", "1.0.0")
+        if is_newer(remote.get("version", "0"), local):
+            self.update_status.set_text(
+                f"Nova versão disponível: {remote.get('version')} — {remote.get('codename', '')}"
+            )
+        else:
+            self.update_status.set_text("Você está na versão mais recente. Tudo em dia! ✨")
+        clear_box(self.changelog_box)
+        changelog = remote.get("changelog") or []
+        if not changelog:
+            self.changelog_box.pack_start(label("Sem notas de versão.", "muted tiny"), False, False, 0)
+        for line in changelog[:12]:
+            self.changelog_box.pack_start(label("• " + str(line), "changelog", wrap=True),
+                                          False, False, 0)
+        self.changelog_box.show_all()
+        return False
+
+
+def main() -> int:
+    initial = None
+    args = sys.argv[1:]
+    if "--tab" in args:
+        try:
+            initial = args[args.index("--tab") + 1]
+        except IndexError:
+            initial = None
+    if initial in ("updates", "update"):
+        initial = "update"
+
+    app = setup_gtk("org.azureos.ControlCenter")
+    load_css()
+
+    def activate(_app):
+        window = ControlCenter(app, initial)
+        window.present()
+
+    app.connect("activate", activate)
+    return app.run([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

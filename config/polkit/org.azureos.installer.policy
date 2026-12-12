@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>AzureOS</vendor>
+  <vendor_url>https://github.com/uendersonisrael8-netizen/AzureOS</vendor_url>
+  <icon_name>azure-installer</icon_name>
+  <action id="org.azureos.installer.run">
+    <description>Install AzureOS on a disk</description>
+    <description xml:lang="pt_BR">Instalar o AzureOS em um disco</description>
+    <message>Authentication is required to partition a disk and install AzureOS.</message>
+    <message xml:lang="pt_BR">É necessário autenticar para particionar um disco e instalar o AzureOS.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/azure-installer-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

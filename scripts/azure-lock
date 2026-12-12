@@ -1,0 +1,22 @@
+#!/bin/sh
+# AzureOS lock screen: deep blue glass, then a soft login chime.
+set -u
+
+if ! command -v i3lock >/dev/null 2>&1; then
+  notify-send -a AzureOS -i azure-power "Bloqueio indisponível" "Instale i3lock para bloquear a tela." 2>/dev/null || true
+  exit 1
+fi
+
+# Pause notifications while the screen is locked where the daemon exists.
+if command -v dunstctl >/dev/null 2>&1; then
+  dunstctl set-paused true >/dev/null 2>&1 || true
+fi
+
+i3lock -c 04182aff -n -i /usr/share/backgrounds/azureos/wallpaper.png 2>/dev/null || i3lock -c 04182aff -n
+status=$?
+
+if command -v dunstctl >/dev/null 2>&1; then
+  dunstctl set-paused false >/dev/null 2>&1 || true
+fi
+azure-play-sound login.wav >/dev/null 2>&1 || true
+exit "$status"

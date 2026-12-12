@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Welcome to AzureOS
+Name[pt_BR]=Bem-vindo ao AzureOS
+Comment=First steps, shortcuts and system information
+Comment[pt_BR]=Primeiros passos, atalhos e informações do sistema
+Exec=azure-welcome
+Icon=azureos-logo
+Terminal=false
+StartupNotify=true
+Categories=System;Documentation;

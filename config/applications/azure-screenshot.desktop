@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Take a screenshot
+Name[pt_BR]=Capturar tela
+Comment=Select an area and save a screenshot
+Comment[pt_BR]=Selecione uma área e salve uma captura de tela
+Exec=azure-screenshot area
+Icon=azure-screenshot
+Terminal=false
+StartupNotify=false
+Categories=Utility;Graphics;

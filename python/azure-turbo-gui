@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""AzureOS Turbo RAM — a small Tkinter front-end for the memory releaser."""
+from __future__ import annotations
+
+import json
+import queue
+import subprocess
+import threading
+import tkinter as tk
+from pathlib import Path
+from tkinter import messagebox, ttk
+
+import sys
+sys.path.insert(0, "/usr/local/lib/azureos")
+from azureos_core import apply_turbo_auto, get_settings, memory  # noqa: E402
+
+BG = "#04182a"
+BG2 = "#071f34"
+CARD = "#0a2a44"
+INK = "#eafbff"
+MUTED = "#8db9cc"
+ACCENT = "#38ccff"
+ACCENT2 = "#0a76ad"
+OK = "#63f2c0"
+WARN = "#ffd479"
+
+
+class TurboApp:
+    def __init__(self, root: tk.Tk):
+        self.root = root
+        self.queue: queue.Queue = queue.Queue()
+        self.busy = False
+        root.title("Turbo RAM — AzureOS")
+        root.configure(bg=BG)
+        root.geometry("580x430")
+        root.minsize(520, 400)
+        root.columnconfigure(0, weight=1)
+        logo = Path("/usr/share/icons/Azure/128x128/apps/azure-turbo.png")
+        if logo.exists():
+            try:
+                self.logo_image = tk.PhotoImage(file=str(logo))
+                root.iconphoto(True, self.logo_image)
+            except tk.TclError:
+                pass
+
+        header = tk.Frame(root, bg=BG, padx=24, pady=18)
+        header.grid(row=0, column=0, sticky="ew")
+        if logo.exists():
+            image = tk.Label(header, bg=BG, image=self.logo_image)
+            image.pack(side="left", padx=(0, 14))
+        titles = tk.Frame(header, bg=BG)
+        titles.pack(side="left", fill="x", expand=True)
+        tk.Label(titles, text="Turbo RAM", bg=BG, fg=INK, font=("Cantarell", 19, "bold"),
+                 anchor="w").pack(fill="x")
+        tk.Label(titles, text="Mais fôlego para PCs com 256 MB de RAM",
+                 bg=BG, fg=MUTED, font=("Cantarell", 10), anchor="w").pack(fill="x")
+
+        body = tk.Frame(root, bg=BG2, padx=24, pady=18, highlightthickness=1,
+                        highlightbackground="#1d587a")
+        body.grid(row=1, column=0, sticky="nsew", padx=18, pady=(0, 18))
+        body.columnconfigure(0, weight=1)
+        root.rowconfigure(1, weight=1)
+
+        self.percent_label = tk.Label(body, text="—", bg=BG2, fg=ACCENT,
+                                      font=("Cantarell", 34, "bold"), anchor="w")
+        self.percent_label.grid(row=0, column=0, sticky="w")
+        tk.Label(body, text="da memória em uso", bg=BG2, fg=MUTED,
+                 font=("Cantarell", 10), anchor="w").grid(row=1, column=0, sticky="w")
+
+        style = ttk.Style()
+        style.theme_use("clam")
+        style.configure("Azure.Horizontal.TProgressbar", troughcolor="#03101f",
+                        background=ACCENT, bordercolor="#03101f", lightcolor=ACCENT,
+                        darkcolor=ACCENT2, thickness=12)
+        self.bar = ttk.Progressbar(body, style="Azure.Horizontal.TProgressbar",
+                                   maximum=100, mode="determinate")
+        self.bar.grid(row=2, column=0, sticky="ew", pady=(12, 4))
+
+        self.detail = tk.Label(body, text="", bg=BG2, fg=MUTED, font=("Cantarell", 9),
+                               anchor="w", justify="left")
+        self.detail.grid(row=3, column=0, sticky="w", pady=(2, 12))
+
+        self.status = tk.Label(body, text="O cache limpo será liberado sem fechar aplicativos.",
+                               bg=BG2, fg=INK, font=("Cantarell", 10), anchor="w",
+                               justify="left", wraplength=500)
+        self.status.grid(row=4, column=0, sticky="w", pady=(0, 12))
+
+        actions = tk.Frame(body, bg=BG2)
+        actions.grid(row=5, column=0, sticky="ew", pady=(0, 12))
+        self.turbo_button = tk.Button(
+            actions, text="  Liberar memória agora  ", command=self.run_turbo,
+            bg="#1c9ed1", fg="#ffffff", activebackground=ACCENT, activeforeground="#00121f",
+            relief="flat", font=("Cantarell", 11, "bold"), cursor="hand2", padx=10, pady=9,
+            highlightthickness=0, bd=0,
+        )
+        self.turbo_button.pack(side="left")
+
+        self.auto_var = tk.BooleanVar(value=bool(get_settings().get("turbo_auto", False)))
+        self.auto_check = tk.Checkbutton(
+            actions, text="Turbo automático quando a RAM ficar abaixo de 12%",
+            variable=self.auto_var, command=self.toggle_auto,
+            bg=BG2, fg=INK, activebackground=BG2, activeforeground=INK,
+            selectcolor="#0a2a44", font=("Cantarell", 9), anchor="w",
+            highlightthickness=0, bd=0,
+        )
+        self.auto_check.pack(side="left", padx=16)
+
+        self.after_label = tk.Label(body, text="", bg=BG2, fg=OK,
+                                    font=("Cantarell", 10, "bold"), anchor="w")
+        self.after_label.grid(row=6, column=0, sticky="w")
+
+        footer = tk.Label(root, text="O Turbo RAM limpa apenas cache de arquivos. Seus aplicativos continuam abertos.",
+                          bg=BG, fg=MUTED, font=("Cantarell", 8), anchor="w")
+        footer.grid(row=2, column=0, sticky="ew", padx=24, pady=(0, 12))
+
+        self.refresh_job = None
+        self.refresh()
+        self.root.after(300, self.poll)
+
+    def refresh(self) -> None:
+        mem = memory()
+        self.percent_label.configure(text=f"{mem.percent:.0f}%")
+        self.bar["value"] = mem.percent
+        swap = ""
+        if mem.swap_total_mb:
+            swap = f"   •   swap/zram: {mem.swap_used_mb:.0f}/{mem.swap_total_mb:.0f} MB"
+        self.detail.configure(
+            text=f"{mem.used_mb:.0f} MB em uso de {mem.total_mb:.0f} MB{swap}"
+        )
+        if mem.percent >= 85:
+            self.percent_label.configure(fg="#ff7f9a")
+        elif mem.percent >= 65:
+            self.percent_label.configure(fg=WARN)
+        else:
+            self.percent_label.configure(fg=ACCENT)
+        if not self.busy:
+            if self.refresh_job is not None:
+                self.root.after_cancel(self.refresh_job)
+            self.refresh_job = self.root.after(3000, self.refresh)
+
+    def run_turbo(self) -> None:
+        if self.busy:
+            return
+        self.busy = True
+        self.turbo_button.configure(state="disabled", text="  Liberando…  ")
+        self.status.configure(text="Sincronizando discos e liberando cache…", fg=INK)
+        self.after_label.configure(text="")
+        threading.Thread(target=self._turbo_worker, daemon=True).start()
+
+    def _turbo_worker(self) -> None:
+        try:
+            result = subprocess.run(
+                ["pkexec", "/usr/local/bin/azure-turbo", "--json"],
+                capture_output=True, text=True, timeout=120,
+            )
+            if result.returncode != 0:
+                self.queue.put(("error", result.stderr.strip() or "Falha ao liberar memória."))
+            else:
+                payload = json.loads(result.stdout.strip().splitlines()[-1])
+                self.queue.put(("ok", payload))
+        except Exception as exc:
+            self.queue.put(("error", str(exc)))
+
+    def toggle_auto(self) -> None:
+        enabled = self.auto_var.get()
+        ok, message = apply_turbo_auto(enabled)
+        self.status.configure(text=message, fg=OK if ok else "#ff7f9a")
+        if not ok:
+            self.auto_var.set(not enabled)
+
+    def poll(self) -> None:
+        try:
+            while True:
+                kind, payload = self.queue.get_nowait()
+                self.busy = False
+                self.turbo_button.configure(state="normal", text="  Liberar memória agora  ")
+                if kind == "ok":
+                    freed = payload.get("freed_mb", 0)
+                    after = payload.get("after", {})
+                    before = payload.get("before", {})
+                    self.after_label.configure(
+                        text=f"✓ {freed:.0f} MB liberados — agora {after.get('percent', 0):.0f}% em uso"
+                    )
+                    self.status.configure(
+                        text=f"Antes: {before.get('available_mb', 0):.0f} MB disponíveis. "
+                             f"Agora: {after.get('available_mb', 0):.0f} MB disponíveis."
+                    )
+                else:
+                    self.status.configure(text=payload, fg="#ff7f9a")
+                self.refresh()
+        except queue.Empty:
+            pass
+        self.root.after(300, self.poll)
+
+
+def main() -> int:
+    root = tk.Tk()
+    app = TurboApp(root)
+    root.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

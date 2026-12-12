@@ -1,0 +1,49 @@
+# AzureOS GRUB theme — deep sapphire glass.
+title-text: "AzureOS"
+title-font: "Unifont Regular 16"
+title-color: "#eafbff"
+desktop-image: "background.png"
+desktop-color: "#04182a"
+terminal-font: "Unifont Regular 16"
+terminal-left: "10%"
+terminal-top: "20%"
+terminal-width: "80%"
+terminal-height: "60%"
+terminal-border: "0"
+
++ boot_menu {
+    left = 22%
+    top = 36%
+    width = 56%
+    height = 48%
+    item_font = "Unifont Regular 16"
+    item_color = "#c4e9f7"
+    selected_item_color = "#ffffff"
+    item_height = 34
+    item_padding = 9
+    item_spacing = 5
+    scrollbar_width = 6
+    scrollbar_thumb = "#38ccff"
+    scrollbar = "#0a2a44"
+}
+
++ label {
+    left = 0
+    top = 90%
+    width = 100%
+    align = "center"
+    text = "AzureOS 64-bit  •  Leve, azul e compatível com Windows"
+    font = "Unifont Regular 16"
+    color = "#7fb8cf"
+    id = "__title_footer"
+}
+
++ label {
+    left = 0
+    top = 94%
+    width = 100%
+    align = "center"
+    text = "Use as setas para escolher e Enter para iniciar"
+    font = "Unifont Regular 16"
+    color = "#4d7f94"
+}

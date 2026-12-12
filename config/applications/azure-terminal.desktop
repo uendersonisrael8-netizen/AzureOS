@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Terminal
+Name[pt_BR]=Terminal
+Comment=AzureOS terminal
+Comment[pt_BR]=Terminal do AzureOS
+Exec=sakura
+Icon=azure-terminal
+Terminal=false
+StartupNotify=true
+Categories=System;TerminalEmulator;Utility;
+Keywords=terminal;shell;command;
+Keywords[pt_BR]=terminal;shell;comando;

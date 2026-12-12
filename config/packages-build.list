@@ -1,0 +1,35 @@
+# Build-time packages for Picom 12.5 (xrender compositor with animations).
+# Used by scripts/azure-build-picom.sh. Not installed on the target system
+# after the build; runtime libraries are kept.
+build-essential
+meson
+ninja-build
+cmake
+git
+pkg-config
+ca-certificates
+curl
+libev-dev
+libconfig-dev
+uthash-dev
+libpcre2-dev
+libdbus-1-dev
+libpixman-1-dev
+libx11-dev
+libx11-xcb-dev
+libxext-dev
+libxrender-dev
+libxcb1-dev
+libxcb-composite0-dev
+libxcb-damage0-dev
+libxcb-glx0-dev
+libxcb-image0-dev
+libxcb-present-dev
+libxcb-randr0-dev
+libxcb-render0-dev
+libxcb-render-util0-dev
+libxcb-shape0-dev
+libxcb-shm0-dev
+libxcb-sync-dev
+libxcb-util-dev
+libxcb-xfixes0-dev

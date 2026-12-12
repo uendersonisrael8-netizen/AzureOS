@@ -1,0 +1,15 @@
+[Unit]
+Description=AzureOS Wine server
+Documentation=https://github.com/uendersonisrael8-netizen/AzureOS
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/wineserver -p
+ExecStop=/usr/bin/wineserver -k
+Nice=10
+
+[Install]
+WantedBy=default.target

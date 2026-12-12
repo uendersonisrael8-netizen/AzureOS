@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""Azure Updater — checks version.json on GitHub and applies updates."""
+from __future__ import annotations
+
+import sys
+import threading
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/azureos")
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk  # noqa: E402
+
+from azureos_core import (  # noqa: E402
+    CACHE_DIR,
+    REPO,
+    is_newer,
+    local_version,
+    play_sound,
+    remote_version,
+    write_json,
+)
+from azureos_ui import (  # noqa: E402
+    LogView,
+    ProcessRunner,
+    app_header,
+    box,
+    button,
+    clear_box,
+    hero,
+    label,
+    load_css,
+    pill,
+    scrolled_vbox,
+    set_window_icon,
+    setup_gtk,
+    show_error,
+    show_info,
+)
+
+HELPER = "/usr/local/bin/azure-update-apply"
+
+
+class ApplyDialog(Gtk.Dialog):
+    def __init__(self, parent, command: list[str], on_done=None):
+        super().__init__(title="Atualizando o AzureOS", transient_for=parent, modal=True)
+        self.set_default_size(740, 460)
+        self.set_deletable(False)
+        self.on_done = on_done
+        self.get_content_area().set_spacing(9)
+        self.get_content_area().set_margin_start(16)
+        self.get_content_area().set_margin_end(16)
+        self.get_content_area().set_margin_top(10)
+        self.get_content_area().set_margin_bottom(10)
+        self.get_content_area().pack_start(label("Atualizando o AzureOS", "title-2"), False, False, 0)
+        self.status = label("Preparando os pacotes…", "muted tiny", wrap=True)
+        self.get_content_area().pack_start(self.status, False, False, 0)
+        spinner = Gtk.Spinner()
+        spinner.start()
+        self.get_content_area().pack_start(spinner, False, False, 0)
+        self.log = LogView(240)
+        self.get_content_area().pack_start(self.log, True, True, 0)
+        close = self.add_button("Fechar", Gtk.ResponseType.CLOSE)
+        close.set_sensitive(False)
+        self.connect("response", lambda *_: self.destroy())
+        self.show_all()
+        ProcessRunner(command, on_line=self._line, on_done=self._done).start()
+
+    def _line(self, line: str) -> None:
+        self.log.append(line)
+        stripped = line.strip()
+        if not stripped:
+            return
+        if stripped.startswith("AzureOS Updater"):
+            self.status.set_text("Atualizando os pacotes do sistema…")
+        elif stripped.startswith("Aplicando") or "azure-setup" in stripped:
+            self.status.set_text("Aplicando a camada AzureOS…")
+        elif stripped.startswith("Atualização concluída"):
+            self.status.set_text("Concluído. Reinicie a sessão para aplicar tudo.")
+        elif len(stripped) < 160:
+            self.status.set_text(stripped)
+
+    def _done(self, code: int) -> None:
+        self.set_deletable(True)
+        if code == 0:
+            self.status.set_text("Atualização concluída com sucesso.")
+        else:
+            self.status.set_text(f"A atualização falhou (código {code}).")
+        for widget in self.get_action_area().get_children():
+            widget.set_sensitive(True)
+        if self.on_done:
+            self.on_done(code)
+
+
+class UpdaterWindow(Gtk.ApplicationWindow):
+    def __init__(self, app: Gtk.Application):
+        super().__init__(application=app, title="Azure Updater")
+        self.set_default_size(900, 700)
+        self.set_size_request(760, 580)
+        set_window_icon(self, "azure-updater")
+        self.get_style_context().add_class("azure-window")
+        self.remote = None
+        self.checking = False
+        self.applying = False
+
+        outer = box(Gtk.Orientation.VERTICAL, 0)
+        self.add(outer)
+        outer.pack_start(app_header("Azure Updater",
+                                    "Pacotes do sistema + camada AzureOS do GitHub",
+                                    icon="azure-updater"), False, False, 0)
+
+        self.scroller, content = scrolled_vbox(14, 20)
+        outer.pack_start(self.scroller, True, True, 0)
+
+        self.version = local_version()
+        content.pack_start(hero(
+            "Mantenha o azul sempre novo",
+            "O AzureOS consulta o version.json no GitHub e aplica as atualizações "
+            "com um clique, incluindo o tema, os aplicativos e os pacotes Debian.",
+            icon="azure-updater"), False, False, 0)
+
+        current = box(Gtk.Orientation.HORIZONTAL, 14, "card")
+        current.pack_start(label("Versão instalada", "form-label"), False, False, 0)
+        self.local_label = label(
+            f"{self.version.get('version', '1.0')} — {self.version.get('codename', 'Azure Wave')}",
+            "update-version")
+        current.pack_start(self.local_label, False, False, 0)
+        current.pack_start(box(Gtk.Orientation.VERTICAL, 0), True, True, 0)
+        self.status_pill = pill("Verificando…", "ok")
+        current.pack_start(self.status_pill, False, False, 0)
+        content.pack_start(current, False, False, 0)
+
+        self.status = label("Consultando o GitHub…", "muted", wrap=True)
+        content.pack_start(self.status, False, False, 0)
+
+        actions = box(Gtk.Orientation.HORIZONTAL, 8)
+        self.check_button = button("Verificar novamente", "view-refresh")
+        self.check_button.connect("clicked", lambda _b: self.check())
+        actions.pack_start(self.check_button, False, False, 0)
+        self.apply_button = button("Atualizar agora", "software-update-available",
+                                   "suggested-action")
+        self.apply_button.connect("clicked", lambda _b: self.apply())
+        self.apply_button.set_sensitive(False)
+        actions.pack_start(self.apply_button, False, False, 0)
+        self.spinner = Gtk.Spinner()
+        actions.pack_start(self.spinner, False, False, 0)
+        content.pack_start(actions, False, False, 0)
+
+        content.pack_start(label("Novidades", "section-title"), False, False, 0)
+        self.changelog = box(Gtk.Orientation.VERTICAL, 4, "card")
+        self.changelog.pack_start(label("Consultando o changelog…", "muted tiny"), False, False, 0)
+        content.pack_start(self.changelog, False, False, 0)
+
+        content.pack_start(label("Recursos", "section-title"), False, False, 0)
+        resources = box(Gtk.Orientation.VERTICAL, 5, "card")
+        links = box(Gtk.Orientation.HORIZONTAL, 10)
+        links.pack_start(Gtk.LinkButton.new_with_label(
+            f"https://github.com/{REPO}", "Repositório GitHub"), False, False, 0)
+        links.pack_start(Gtk.LinkButton.new_with_label(
+            f"https://github.com/{REPO}/releases", "Versões e ISO"), False, False, 0)
+        resources.pack_start(links, False, False, 0)
+        self.iso_link = Gtk.LinkButton.new_with_label(
+            self.version.get("iso_url", f"https://github.com/{REPO}/releases/latest"),
+            "Baixar o ISO mais recente")
+        resources.pack_start(self.iso_link, False, False, 0)
+        content.pack_start(resources, False, False, 0)
+
+        note = box(Gtk.Orientation.VERTICAL, 4, "card")
+        note.pack_start(label("Como funciona a atualização", "title-3"), False, False, 0)
+        note.pack_start(label(
+            "1. Atualiza os pacotes Debian com apt.\n"
+            "2. Baixa a versão mais recente do AzureOS no GitHub.\n"
+            "3. Reaplica tema, ícones, sons, aplicativos e configurações do sistema.\n"
+            "Seus arquivos pessoais e configurações de usuário não são alterados.",
+            "muted", wrap=True), False, False, 0)
+        content.pack_start(note, False, False, 0)
+
+        self.show_all()
+        self.check()
+
+    def check(self) -> None:
+        if self.checking or self.applying:
+            return
+        self.checking = True
+        self.spinner.start()
+        self.check_button.set_sensitive(False)
+        self.apply_button.set_sensitive(False)
+        self.status.set_text("Consultando o GitHub…")
+        self.status_pill.set_text("Verificando…")
+        self.status_pill.get_style_context().remove_class("pill-ok")
+        self.status_pill.get_style_context().remove_class("pill-warn")
+        threading.Thread(target=self._check_worker, daemon=True).start()
+
+    def _check_worker(self) -> None:
+        try:
+            data = remote_version()
+            error = None
+        except Exception as exc:  # noqa: BLE001 — network failures are normal
+            data, error = None, str(exc)
+        GLib.idle_add(self._check_done, data, error)
+
+    def _check_done(self, data, error) -> bool:
+        self.checking = False
+        self.spinner.stop()
+        self.check_button.set_sensitive(True)
+        if error or not data:
+            self.status.set_text(
+                "Não foi possível consultar o GitHub. Verifique a conexão e tente novamente.")
+            self.status_pill.set_text("Offline")
+            self.status_pill.get_style_context().add_class("pill-warn")
+            return False
+        self.remote = data
+        local_version_text = self.version.get("version", "1.0.0")
+        remote_text = str(data.get("version", "0"))
+        newer = is_newer(remote_text, local_version_text)
+        self.status_pill.get_style_context().remove_class("pill-warn")
+        self.status_pill.get_style_context().add_class("pill-ok")
+        if newer:
+            self.status_pill.set_text(f"Versão {remote_text} disponível")
+            self.status.set_text(
+                f"Nova versão {remote_text} — {data.get('codename', '')} disponível no GitHub.")
+            self.apply_button.set_sensitive(True)
+            play_sound("notify.wav")
+        else:
+            self.status_pill.set_text("Tudo em dia")
+            self.status.set_text(f"Você está na versão mais recente ({local_version_text}). ✨")
+        iso_url = data.get("iso_url")
+        if iso_url:
+            self.iso_link.set_uri(str(iso_url))
+        self._fill_changelog(data)
+        write_json(CACHE_DIR / "update.json", {
+            "checked_at": int(__import__("time").time()),
+            "local_version": local_version_text,
+            "remote_version": remote_text,
+            "update_available": bool(newer),
+            "changelog": data.get("changelog", []),
+            "iso_url": iso_url or "",
+        })
+        return False
+
+    def _fill_changelog(self, data: dict) -> None:
+        clear_box(self.changelog)
+        entries = data.get("changelog") or []
+        if not entries:
+            self.changelog.pack_start(label("Esta versão não inclui notas.", "muted tiny"),
+                                      False, False, 0)
+        for entry in entries[:14]:
+            self.changelog.pack_start(label("• " + str(entry), "changelog", wrap=True),
+                                      False, False, 0)
+        self.changelog.show_all()
+
+    def apply(self) -> None:
+        if not self.remote or self.applying:
+            return
+        remote_text = str(self.remote.get("version", "0"))
+        if not is_newer(remote_text, self.version.get("version", "1.0.0")):
+            show_info(self, "Tudo em dia",
+                      "Você já está executando a versão mais recente do AzureOS.")
+            return
+        dialog = Gtk.MessageDialog(
+            transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION,
+            buttons=Gtk.ButtonsType.NONE,
+            text=f"Atualizar para o AzureOS {remote_text}?",
+        )
+        dialog.format_secondary_text(
+            "A atualização instala pacotes do sistema e reaplica a camada visual do AzureOS. "
+            "A conexão com a internet é necessária. Deseja continuar?")
+        dialog.add_button("Agora não", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Atualizar agora", Gtk.ResponseType.OK)
+        dialog.set_default_response(Gtk.ResponseType.CANCEL)
+        response = dialog.run()
+        dialog.destroy()
+        if response != Gtk.ResponseType.OK:
+            return
+
+        self.applying = True
+        self.apply_button.set_sensitive(False)
+        command = [HELPER] if Path(HELPER).exists() else []
+        if not command:
+            self.applying = False
+            show_error(self, "Atualizador ausente",
+                       f"{HELPER} não foi encontrado. Reinstale o AzureOS.")
+            return
+        if __import__("os").geteuid() != 0:
+            command = ["pkexec", *command]
+        dialog = ApplyDialog(self, command, on_done=self._apply_done)
+        dialog.connect("destroy", lambda *_: self._reset_apply())
+
+    def _apply_done(self, code: int) -> None:
+        self.applying = False
+        if code == 0:
+            self.version = local_version()
+            self.local_label.set_text(
+                f"{self.version.get('version', '1.0')} — {self.version.get('codename', 'Azure Wave')}")
+            self.status.set_text("Atualização aplicada. Reinicie a sessão para carregar tudo.")
+            show_info(self, "AzureOS atualizado",
+                      "A atualização foi concluída com sucesso. "
+                      "Reinicie a sessão ou o computador para aplicar todos os componentes.")
+            play_sound("startup.wav")
+            self.check()
+        else:
+            show_error(self, "Atualização não concluída",
+                       "Veja o log da atualização para mais detalhes. "
+                       "Seus arquivos pessoais permanecem intactos.")
+            self.apply_button.set_sensitive(self.remote is not None)
+
+    def _reset_apply(self) -> None:
+        self.applying = False
+        if not self.checking:
+            self.check_button.set_sensitive(True)
+
+
+def main() -> int:
+    app = setup_gtk("org.azureos.Updater")
+    load_css()
+
+    def activate(_app):
+        window = UpdaterWindow(app)
+        window.present()
+
+    app.connect("activate", activate)
+    return app.run(sys.argv)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""AzureOS power menu — a compact Tkinter popup for session actions."""
+from __future__ import annotations
+
+import subprocess
+import sys
+import tkinter as tk
+from pathlib import Path
+from tkinter import messagebox
+
+BG = "#04182a"
+CARD = "#0a2a44"
+CARD_HOVER = "#0e4266"
+INK = "#eafbff"
+MUTED = "#8db9cc"
+ACCENT = "#38ccff"
+DANGER = "#ff7f9a"
+
+
+class PowerMenu:
+    def __init__(self, root: tk.Tk):
+        self.root = root
+        root.title("Energia")
+        root.configure(bg=BG)
+        root.overrideredirect(True)
+        width, height = 360, 490
+        screen_w = root.winfo_screenwidth()
+        screen_h = root.winfo_screenheight()
+        root.geometry(f"{width}x{height}+{max(0, screen_w - width - 28)}+{max(0, screen_h - height - 64)}")
+        root.attributes("-topmost", True)
+        root.bind("<Escape>", lambda _e: self.close())
+
+        logo_path = Path("/usr/share/icons/Azure/128x128/apps/azureos-logo.png")
+        self.logo = None
+        if logo_path.exists():
+            try:
+                self.logo = tk.PhotoImage(file=str(logo_path))
+            except tk.TclError:
+                self.logo = None
+
+        header = tk.Frame(root, bg=BG, padx=20, pady=16)
+        header.pack(fill="x")
+        if self.logo:
+            tk.Label(header, image=self.logo, bg=BG).pack(side="left", padx=(0, 12))
+        text = tk.Frame(header, bg=BG)
+        text.pack(side="left", fill="x", expand=True)
+        tk.Label(text, text="AzureOS", bg=BG, fg=INK, font=("Cantarell", 15, "bold"), anchor="w").pack(fill="x")
+        tk.Label(text, text="Sessão e energia", bg=BG, fg=MUTED, font=("Cantarell", 9), anchor="w").pack(fill="x")
+
+        body = tk.Frame(root, bg=BG, padx=16, pady=4)
+        body.pack(fill="both", expand=True)
+        items = [
+            ("Bloquear a tela", "azure-power", "azure-lock", "azure-power.png", False),
+            ("Sair da sessão", "azure-power", "logout", "azure-power.png", False),
+            ("Suspender", "azure-power", "suspend", "azure-power.png", False),
+            ("Reiniciar", "azure-power", "reboot", "azure-power.png", True),
+            ("Desligar", "azure-power", "shutdown", "azure-power.png", True),
+        ]
+        for title, command, argument, icon_name, dangerous in items:
+            self._item(body, title, command, argument, icon_name, dangerous)
+
+        footer = tk.Frame(root, bg=BG, padx=18, pady=14)
+        footer.pack(fill="x")
+        cancel = tk.Button(footer, text="Cancelar", command=self.close, bg=CARD, fg=INK,
+                           activebackground=CARD_HOVER, activeforeground="#ffffff",
+                           relief="flat", bd=0, padx=14, pady=7, cursor="hand2",
+                           font=("Cantarell", 10))
+        cancel.pack(side="right")
+
+        root.update_idletasks()
+        root.focus_force()
+        try:
+            root.grab_set()
+        except tk.TclError:
+            pass
+
+    def _item(self, parent, title: str, command: str, argument: str, icon_name: str, dangerous: bool):
+        frame = tk.Frame(parent, bg=CARD, padx=14, pady=11, cursor="hand2",
+                         highlightthickness=1, highlightbackground="#143f5c")
+        frame.pack(fill="x", pady=4)
+        path = Path(f"/usr/share/icons/Azure/64x64/apps/{icon_name}")
+        image = None
+        if path.exists():
+            try:
+                image = tk.PhotoImage(file=str(path))
+            except tk.TclError:
+                image = None
+        if image:
+            label = tk.Label(frame, image=image, bg=CARD)
+            label.image = image
+            label.pack(side="left", padx=(0, 12))
+        text = tk.Label(frame, text=title, bg=CARD, fg=DANGER if dangerous else INK,
+                        font=("Cantarell", 11, "bold"), anchor="w")
+        text.pack(side="left", fill="x", expand=True)
+
+        widgets = [frame, text]
+        if image:
+            widgets.append(label)
+        for widget in widgets:
+            widget.bind("<Enter>", lambda _e, w=widgets: [item.configure(bg=CARD_HOVER) for item in w])
+            widget.bind("<Leave>", lambda _e, w=widgets: [item.configure(bg=CARD) for item in w])
+            widget.bind("<Button-1>", lambda _e, c=command, a=argument, d=dangerous: self.activate(c, a, d))
+
+    def activate(self, command: str, argument: str, dangerous: bool) -> None:
+        if dangerous:
+            labels = {"reboot": ("Reiniciar", "Reiniciar o computador agora?"),
+                      "shutdown": ("Desligar", "Desligar o computador agora?")}
+            title, question = labels.get(argument, ("Confirmar", "Continuar?"))
+            if not messagebox.askyesno(title, question, parent=self.root, icon="warning"):
+                return
+        self.root.grab_release()
+        self.root.destroy()
+        try:
+            if argument == "lock":
+                subprocess.Popen(["azure-lock"], start_new_session=True)
+            else:
+                subprocess.Popen([command, argument], start_new_session=True)
+        except OSError as exc:
+            messagebox.showerror("AzureOS", str(exc))
+
+    def close(self) -> None:
+        try:
+            self.root.grab_release()
+        except tk.TclError:
+            pass
+        self.root.destroy()
+
+
+def main() -> int:
+    root = tk.Tk()
+    PowerMenu(root)
+    root.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

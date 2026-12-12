@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install AzureOS
+Name[pt_BR]=Instalar o AzureOS
+Comment=Install AzureOS on your disk
+Comment[pt_BR]=Instale o AzureOS no seu disco
+Exec=azure-installer
+Icon=azure-installer
+Terminal=false
+StartupNotify=true
+Categories=System;Settings;
+Keywords=install;setup;disk;
+Keywords[pt_BR]=instalar;instalação;disco;

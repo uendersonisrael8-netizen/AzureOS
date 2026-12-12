@@ -1,0 +1,46 @@
+# AzureOS Glass — GTK2 fallback skin
+gtk-theme-name = "Azure"
+gtk-icon-theme-name = "Azure"
+gtk-font-name = "Cantarell 10"
+
+style "azure-default" {
+  fg[NORMAL]      = "#eafbff"
+  fg[PRELIGHT]    = "#ffffff"
+  fg[ACTIVE]      = "#ffffff"
+  fg[SELECTED]    = "#ffffff"
+  fg[INSENSITIVE] = "#7298ab"
+
+  bg[NORMAL]      = "#071d33"
+  bg[PRELIGHT]    = "#0b4f7e"
+  bg[ACTIVE]      = "#0a7db8"
+  bg[SELECTED]    = "#0a7db8"
+  bg[INSENSITIVE] = "#0a2338"
+
+  base[NORMAL]    = "#04101f"
+  base[PRELIGHT]  = "#0b4f7e"
+  base[ACTIVE]    = "#0a7db8"
+  base[SELECTED]  = "#0a7db8"
+  base[INSENSITIVE] = "#071d33"
+
+  text[NORMAL]    = "#eafbff"
+  text[PRELIGHT]  = "#ffffff"
+  text[ACTIVE]    = "#ffffff"
+  text[SELECTED]  = "#ffffff"
+  text[INSENSITIVE] = "#7298ab"
+
+  engine "murrine" {
+    gradient_shades = { 1.10, 1.02, 1.00, 0.94 }
+    gradient_colors = { "#0b4f7e", "#071d33" }
+    reliefstyle = 5
+    roundness = 8
+    border_shades = { 1.25, 0.85 }
+    focus_color = "#38ccff"
+    progressbarstyle = 0
+  }
+}
+
+class "GtkWidget" style "azure-default"
+class "GtkButton" style "azure-default"
+class "GtkEntry" style "azure-default"
+class "GtkMenu" style "azure-default"
+class "GtkMenuItem" style "azure-default"

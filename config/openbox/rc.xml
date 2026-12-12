@@ -1,0 +1,404 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc"
+                xmlns:xi="http://www.w3.org/2001/XInclude">
+  <resistance>
+    <strength>10</strength>
+    <screen_edge_strength>20</screen_edge_strength>
+  </resistance>
+
+  <focus>
+    <focusNew>yes</focusNew>
+    <followMouse>no</followMouse>
+    <focusLast>yes</focusLast>
+    <underMouse>yes</underMouse>
+    <focusDelay>200</focusDelay>
+    <raiseOnFocus>no</raiseOnFocus>
+  </focus>
+
+  <placement>
+    <policy>Smart</policy>
+    <center>yes</center>
+    <monitor>Primary</monitor>
+    <primaryMonitor>1</primaryMonitor>
+  </placement>
+
+  <theme>
+    <name>Azure</name>
+    <titleLayout>CIML</titleLayout>
+    <keepBorder>yes</keepBorder>
+    <animateIconify>yes</animateIconify>
+    <font place="ActiveWindow">
+      <name>Cantarell</name>
+      <size>10</size>
+      <weight>Bold</weight>
+      <slant>normal</slant>
+    </font>
+    <font place="InactiveWindow">
+      <name>Cantarell</name>
+      <size>10</size>
+      <weight>normal</weight>
+      <slant>normal</slant>
+    </font>
+    <font place="MenuHeader">
+      <name>Cantarell</name>
+      <size>10</size>
+      <weight>Bold</weight>
+      <slant>normal</slant>
+    </font>
+    <font place="MenuItem">
+      <name>Cantarell</name>
+      <size>10</size>
+      <weight>normal</weight>
+      <slant>normal</slant>
+    </font>
+    <font place="OnScreenDisplay">
+      <name>Cantarell</name>
+      <size>10</size>
+      <weight>Bold</weight>
+      <slant>normal</slant>
+    </font>
+  </theme>
+
+  <desktops>
+    <number>4</number>
+    <firstdesk>1</firstdesk>
+    <names>
+      <name>Principal</name>
+      <name>Navegador</name>
+      <name>Mídia</name>
+      <name>Sistema</name>
+    </names>
+    <popupTime>800</popupTime>
+  </desktops>
+
+  <resize>
+    <drawContents>yes</drawContents>
+    <popupShow>Nonpixel</popupShow>
+    <popupPosition>Center</popupPosition>
+  </resize>
+
+  <margins>
+    <top>0</top>
+    <bottom>0</bottom>
+    <left>0</left>
+    <right>0</right>
+  </margins>
+
+  <keyboard>
+    <chainQuitKey>C-g</chainQuitKey>
+
+    <!-- AzureOS essentials -->
+    <keybind key="Super_L">
+      <action name="Execute"><command>rofi -show drun</command></action>
+    </keybind>
+    <keybind key="W-space">
+      <action name="Execute"><command>rofi -show drun</command></action>
+    </keybind>
+    <keybind key="W-r">
+      <action name="Execute"><command>rofi -show run</command></action>
+    </keybind>
+    <keybind key="W-Return">
+      <action name="Execute"><command>sakura</command></action>
+    </keybind>
+    <keybind key="W-t">
+      <action name="Execute"><command>azure-turbo-gui</command></action>
+    </keybind>
+    <keybind key="W-e">
+      <action name="Execute"><command>pcmanfm</command></action>
+    </keybind>
+    <keybind key="W-b">
+      <action name="Execute"><command>firefox-esr</command></action>
+    </keybind>
+    <keybind key="W-c">
+      <action name="Execute"><command>azure-control-center</command></action>
+    </keybind>
+    <keybind key="W-i">
+      <action name="Execute"><command>azure-installer</command></action>
+    </keybind>
+    <keybind key="W-s">
+      <action name="Execute"><command>azure-control-center --tab store</command></action>
+    </keybind>
+    <keybind key="W-d">
+      <action name="Execute"><command>azure-control-center --tab drivers</command></action>
+    </keybind>
+    <keybind key="W-u">
+      <action name="Execute"><command>azure-control-center --tab update</command></action>
+    </keybind>
+    <keybind key="W-Escape">
+      <action name="Execute"><command>azure-power-menu</command></action>
+    </keybind>
+    <keybind key="W-l">
+      <action name="Execute"><command>azure-lock</command></action>
+    </keybind>
+    <keybind key="Print">
+      <action name="Execute"><command>azure-screenshot full</command></action>
+    </keybind>
+    <keybind key="S-Print">
+      <action name="Execute"><command>azure-screenshot area</command></action>
+    </keybind>
+
+    <!-- Windows-style snapping, modern macOS window handling -->
+    <keybind key="W-Left">
+      <action name="Execute"><command>azure-snap left</command></action>
+    </keybind>
+    <keybind key="W-Right">
+      <action name="Execute"><command>azure-snap right</command></action>
+    </keybind>
+    <keybind key="W-Up">
+      <action name="Execute"><command>azure-snap maximize</command></action>
+    </keybind>
+    <keybind key="W-Down">
+      <action name="Execute"><command>azure-snap unmaximize</command></action>
+    </keybind>
+
+    <!-- Windows -->
+    <keybind key="A-Tab">
+      <action name="NextWindow">
+        <dialog>list</dialog>
+        <finalactions>
+          <action name="Focus"/>
+          <action name="Raise"/>
+          <action name="Unshade"/>
+        </finalactions>
+      </action>
+    </keybind>
+    <keybind key="S-A-Tab">
+      <action name="PreviousWindow">
+        <dialog>list</dialog>
+        <finalactions>
+          <action name="Focus"/>
+          <action name="Raise"/>
+          <action name="Unshade"/>
+        </finalactions>
+      </action>
+    </keybind>
+    <keybind key="A-F4">
+      <action name="Close"/>
+    </keybind>
+    <keybind key="A-F9">
+      <action name="Iconify"/>
+    </keybind>
+    <keybind key="A-F10">
+      <action name="ToggleMaximize"/>
+    </keybind>
+    <keybind key="A-F11">
+      <action name="ToggleFullscreen"/>
+    </keybind>
+    <keybind key="A-space">
+      <action name="ShowMenu"><menu>client-menu</menu></action>
+    </keybind>
+
+    <!-- Desktops -->
+    <keybind key="W-1"><action name="Desktop"><desktop>1</desktop></action></keybind>
+    <keybind key="W-2"><action name="Desktop"><desktop>2</desktop></action></keybind>
+    <keybind key="W-3"><action name="Desktop"><desktop>3</desktop></action></keybind>
+    <keybind key="W-4"><action name="Desktop"><desktop>4</desktop></action></keybind>
+    <keybind key="W-S-1">
+      <action name="SendToDesktop"><desktop>1</desktop><follow>no</follow></action>
+    </keybind>
+    <keybind key="W-S-2">
+      <action name="SendToDesktop"><desktop>2</desktop><follow>no</follow></action>
+    </keybind>
+    <keybind key="W-S-3">
+      <action name="SendToDesktop"><desktop>3</desktop><follow>no</follow></action>
+    </keybind>
+    <keybind key="W-S-4">
+      <action name="SendToDesktop"><desktop>4</desktop><follow>no</follow></action>
+    </keybind>
+
+    <!-- Audio / brightness / media -->
+    <keybind key="XF86AudioRaiseVolume">
+      <action name="Execute"><command>sh -c 'pactl set-sink-volume @DEFAULT_SINK@ +5%'</command></action>
+    </keybind>
+    <keybind key="XF86AudioLowerVolume">
+      <action name="Execute"><command>sh -c 'pactl set-sink-volume @DEFAULT_SINK@ -5%'</command></action>
+    </keybind>
+    <keybind key="XF86AudioMute">
+      <action name="Execute"><command>sh -c 'pactl set-sink-mute @DEFAULT_SINK@ toggle'</command></action>
+    </keybind>
+    <keybind key="XF86AudioMicMute">
+      <action name="Execute"><command>sh -c 'pactl set-source-mute @DEFAULT_SOURCE@ toggle'</command></action>
+    </keybind>
+    <keybind key="XF86AudioPlay">
+      <action name="Execute"><command>playerctl play-pause</command></action>
+    </keybind>
+    <keybind key="XF86AudioNext">
+      <action name="Execute"><command>playerctl next</command></action>
+    </keybind>
+    <keybind key="XF86AudioPrev">
+      <action name="Execute"><command>playerctl previous</command></action>
+    </keybind>
+    <keybind key="XF86MonBrightnessUp">
+      <action name="Execute"><command>xbacklight -inc 10</command></action>
+    </keybind>
+    <keybind key="XF86MonBrightnessDown">
+      <action name="Execute"><command>xbacklight -dec 10</command></action>
+    </keybind>
+    <keybind key="XF86Display">
+      <action name="Execute"><command>lxrandr</command></action>
+    </keybind>
+  </keyboard>
+
+  <mouse>
+    <dragThreshold>8</dragThreshold>
+    <doubleClickTime>200</doubleClickTime>
+    <screenEdgeWarpTime>400</screenEdgeWarpTime>
+    <screenEdgeWarpMouse>false</screenEdgeWarpMouse>
+
+    <context name="Frame">
+      <mousebind button="A-Left" action="Press">
+        <action name="Focus"/>
+        <action name="Raise"/>
+      </mousebind>
+      <mousebind button="A-Left" action="Drag">
+        <action name="Move"/>
+      </mousebind>
+      <mousebind button="A-Right" action="Drag">
+        <action name="Resize"/>
+      </mousebind>
+      <mousebind button="A-Middle" action="Press">
+        <action name="Lower"/>
+        <action name="FocusToBottom"/>
+        <action name="Unfocus"/>
+      </mousebind>
+      <mousebind button="A-Up" action="Click">
+        <action name="GoToDesktop"><to>previous</to></action>
+      </mousebind>
+      <mousebind button="A-Down" action="Click">
+        <action name="GoToDesktop"><to>next</to></action>
+      </mousebind>
+    </context>
+
+    <context name="Titlebar">
+      <mousebind button="Left" action="Drag">
+        <action name="Move"/>
+      </mousebind>
+      <mousebind button="Left" action="DoubleClick">
+        <action name="ToggleMaximize"/>
+      </mousebind>
+      <mousebind button="Up" action="Click">
+        <action name="Shade"/>
+        <action name="FocusToBottom"/>
+        <action name="Unfocus"/>
+      </mousebind>
+      <mousebind button="Down" action="Click">
+        <action name="Unshade"/>
+      </mousebind>
+      <mousebind button="Right" action="Press">
+        <action name="Focus"/>
+        <action name="ShowMenu"><menu>client-menu</menu></action>
+      </mousebind>
+    </context>
+
+    <context name="Titlebar Top Right Bottom Left TLCorner TRCorner BRCorner BLCorner">
+      <mousebind button="Left" action="Press">
+        <action name="Focus"/>
+        <action name="Raise"/>
+        <action name="Unshade"/>
+      </mousebind>
+      <mousebind button="Middle" action="Press">
+        <action name="Lower"/>
+        <action name="FocusToBottom"/>
+        <action name="Unfocus"/>
+      </mousebind>
+      <mousebind button="Right" action="Press">
+        <action name="Focus"/>
+        <action name="ShowMenu"><menu>client-menu</menu></action>
+      </mousebind>
+    </context>
+
+    <context name="Top">
+      <mousebind button="Left" action="Drag">
+        <action name="Resize"><edge>top</edge></action>
+      </mousebind>
+    </context>
+    <context name="Left">
+      <mousebind button="Left" action="Drag">
+        <action name="Resize"><edge>left</edge></action>
+      </mousebind>
+    </context>
+    <context name="Right">
+      <mousebind button="Left" action="Drag">
+        <action name="Resize"><edge>right</edge></action>
+      </mousebind>
+    </context>
+    <context name="Bottom">
+      <mousebind button="Left" action="Drag">
+        <action name="Resize"><edge>bottom</edge></action>
+      </mousebind>
+    </context>
+
+    <context name="Client">
+      <mousebind button="A-Left" action="Press">
+        <action name="Focus"/>
+        <action name="Raise"/>
+      </mousebind>
+      <mousebind button="A-Left" action="Drag">
+        <action name="Move"/>
+      </mousebind>
+      <mousebind button="A-Right" action="Drag">
+        <action name="Resize"/>
+      </mousebind>
+      <mousebind button="A-Middle" action="Press">
+        <action name="Lower"/>
+        <action name="FocusToBottom"/>
+        <action name="Unfocus"/>
+      </mousebind>
+    </context>
+
+    <context name="Root">
+      <mousebind button="Right" action="Press">
+        <action name="ShowMenu"><menu>root-menu</menu></action>
+      </mousebind>
+      <mousebind button="Middle" action="Press">
+        <action name="ShowMenu"><menu>client-list-combined-menu</menu></action>
+      </mousebind>
+      <mousebind button="Up" action="Click">
+        <action name="GoToDesktop"><to>previous</to></action>
+      </mousebind>
+      <mousebind button="Down" action="Click">
+        <action name="GoToDesktop"><to>next</to></action>
+      </mousebind>
+    </context>
+  </mouse>
+
+  <menu>
+    <file>menu.xml</file>
+    <hideDelay>200</hideDelay>
+    <middle>no</middle>
+    <submenuShowDelay>100</submenuShowDelay>
+    <submenuHideDelay>400</submenuHideDelay>
+    <showIcons>no</showIcons>
+    <manageDesktops>yes</manageDesktops>
+  </menu>
+
+  <applications>
+    <application class="Plank">
+      <layer>above</layer>
+      <skip_taskbar>yes</skip_taskbar>
+      <skip_pager>yes</skip_pager>
+      <focus>no</focus>
+    </application>
+    <application name="tint2">
+      <layer>above</layer>
+      <skip_taskbar>yes</skip_taskbar>
+      <skip_pager>yes</skip_pager>
+      <focus>no</focus>
+    </application>
+    <application class="feh">
+      <layer>below</layer>
+      <skip_taskbar>yes</skip_taskbar>
+      <skip_pager>yes</skip_pager>
+      <focus>no</focus>
+    </application>
+    <application name="azure-installer">
+      <center>yes</center>
+    </application>
+    <application class="azure-control-center">
+      <center>yes</center>
+    </application>
+    <application class="Yad">
+      <center>yes</center>
+    </application>
+  </applications>
+</openbox_config>

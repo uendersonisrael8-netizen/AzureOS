@@ -1,0 +1,16 @@
+#!/bin/sh
+# Automatic low-memory guard used by azure-turbo-auto.timer.
+# Drops cache only when available memory is genuinely low, so normal file
+# caching is preserved on healthy machines.
+set -eu
+
+AVAILABLE=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
+TOTAL=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+[ -n "$AVAILABLE" ] && [ -n "$TOTAL" ] || exit 0
+[ "$TOTAL" -gt 0 ] || exit 0
+PERCENT=$((AVAILABLE * 100 / TOTAL))
+if [ "$PERCENT" -lt 12 ]; then
+  echo "azure-turbo-auto: ${PERCENT}% available (${AVAILABLE} kB), dropping caches" >&2
+  /usr/local/bin/azure-turbo --quiet || true
+fi
+exit 0

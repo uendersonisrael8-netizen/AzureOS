@@ -1,0 +1,273 @@
+/* AzureOS application layer — layout polish on top of the Azure GTK theme. */
+
+.app-header {
+  padding: 14px 18px;
+  background-image: linear-gradient(to bottom, rgba(95, 214, 255, 0.14), rgba(4, 18, 33, 0.0));
+  border-bottom: 1px solid rgba(110, 226, 255, 0.18);
+}
+
+.app-title {
+  font-size: 17px;
+  font-weight: 800;
+  color: #f2fdff;
+}
+
+.app-subtitle {
+  font-size: 10px;
+  color: #8db9cc;
+}
+
+.hero-card {
+  padding: 20px;
+  border-radius: 20px;
+  background-image: linear-gradient(130deg, rgba(47, 185, 232, 0.30), rgba(4, 24, 44, 0.86));
+  border: 1px solid rgba(130, 238, 255, 0.45);
+}
+
+.form-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #9fc9da;
+}
+
+.row-title {
+  font-weight: 700;
+  color: #eafbff;
+}
+
+.switch-row {
+  padding: 11px 13px;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(110, 226, 255, 0.14);
+}
+
+.switch-row:hover {
+  background-color: rgba(99, 222, 255, 0.08);
+  border-color: rgba(130, 238, 255, 0.32);
+}
+
+.theme-card {
+  padding: 8px;
+  border-radius: 14px;
+  background-color: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(110, 226, 255, 0.18);
+}
+
+.theme-card:hover {
+  border-color: rgba(130, 238, 255, 0.6);
+  background-color: rgba(99, 222, 255, 0.08);
+}
+
+.theme-selected {
+  outline: 2px solid rgba(130, 238, 255, 0.9);
+  background-image: linear-gradient(135deg, rgba(65, 194, 240, 0.30), rgba(4, 24, 44, 0.75));
+}
+
+.theme-title {
+  font-weight: 800;
+  color: #eafbff;
+}
+
+.stat-label {
+  font-size: 9px;
+  font-weight: 700;
+  color: #8db9cc;
+}
+
+.stat-value {
+  font-size: 23px;
+  font-weight: 800;
+  color: #eafbff;
+}
+
+.pkg-card {
+  padding: 12px;
+  border-radius: 13px;
+  background-color: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(110, 226, 255, 0.16);
+}
+
+.pkg-card:hover {
+  border-color: rgba(130, 238, 255, 0.42);
+  background-color: rgba(99, 222, 255, 0.07);
+}
+
+.pkg-name {
+  font-weight: 800;
+  color: #eafbff;
+}
+
+.pkg-desc {
+  font-size: 10px;
+  color: #8db9cc;
+}
+
+.tag {
+  font-size: 9px;
+  font-weight: 700;
+  color: #54e5c0;
+}
+
+.tag-off {
+  color: #ffcf7a;
+}
+
+.big-action {
+  padding: 12px 16px;
+  border-radius: 13px;
+  font-weight: 800;
+}
+
+.section-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #bcefff;
+}
+
+.wizard-step {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(110, 226, 255, 0.20);
+  color: #8db9cc;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.wizard-step.active {
+  background-image: linear-gradient(to bottom, #55dcff, #0a7db8);
+  border-color: #c2f7ff;
+  color: #ffffff;
+}
+
+.wizard-step.done {
+  background-color: rgba(99, 242, 192, 0.14);
+  border-color: rgba(99, 242, 192, 0.42);
+  color: #63f2c0;
+}
+
+.wizard-page {
+  padding: 22px 26px;
+}
+
+.wizard-title {
+  font-size: 23px;
+  font-weight: 800;
+  color: #f2fdff;
+}
+
+.wizard-subtitle {
+  font-size: 11px;
+  color: #8db9cc;
+}
+
+.disk-card {
+  padding: 12px;
+  border-radius: 13px;
+  background-color: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(110, 226, 255, 0.16);
+}
+
+.disk-card:checked {
+  background-color: rgba(56, 204, 255, 0.14);
+  border-color: rgba(130, 238, 255, 0.55);
+}
+
+.disk-title {
+  font-weight: 800;
+  color: #eafbff;
+}
+
+.warning-card {
+  padding: 12px;
+  border-radius: 12px;
+  background-color: rgba(255, 127, 154, 0.10);
+  border: 1px solid rgba(255, 127, 154, 0.42);
+}
+
+.warning-title {
+  font-weight: 800;
+  color: #ff9ab1;
+}
+
+.log-view {
+  font-family: "DejaVu Sans Mono", monospace;
+  font-size: 9px;
+  background-color: #010912;
+  color: #bdefff;
+  padding: 9px;
+  border-radius: 10px;
+}
+
+.driver-card {
+  padding: 11px;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(110, 226, 255, 0.14);
+}
+
+.driver-name {
+  font-weight: 700;
+  color: #eafbff;
+}
+
+.driver-detail {
+  color: #8db9cc;
+  font-family: "DejaVu Sans Mono", monospace;
+  font-size: 9px;
+}
+
+.update-version {
+  font-size: 17px;
+  font-weight: 800;
+  color: #38ccff;
+}
+
+.changelog {
+  font-size: 10px;
+  color: #cdefff;
+  padding: 4px 0;
+}
+
+.nav-section {
+  font-size: 9px;
+  font-weight: 800;
+  color: #5f8fa5;
+  padding: 10px 8px 3px 8px;
+}
+
+.sidebar,
+.sidebar-list {
+  background-color: transparent;
+}
+
+.sidebar-list row {
+  background-color: transparent;
+}
+
+.sidebar-list row:selected {
+  background-color: transparent;
+}
+
+.quick-tile {
+  padding: 12px;
+  border-radius: 14px;
+  background-image: linear-gradient(135deg, rgba(65, 194, 240, 0.18), rgba(4, 24, 44, 0.55));
+  border: 1px solid rgba(110, 226, 255, 0.22);
+}
+
+.quick-tile:hover {
+  border-color: rgba(130, 238, 255, 0.6);
+  background-image: linear-gradient(135deg, rgba(65, 194, 240, 0.28), rgba(4, 24, 44, 0.65));
+}
+
+.quick-title {
+  font-weight: 800;
+  color: #eafbff;
+}
+
+.quick-sub {
+  font-size: 9px;
+  color: #8db9cc;
+}

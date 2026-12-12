@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=AzureOS
+Comment=AzureOS desktop — Openbox, Tint2, Plank and Rofi
+Exec=/usr/local/bin/azure-session
+Type=Application
+DesktopNames=AzureOS
+Keywords=azure;glass;openbox;

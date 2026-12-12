@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Azure Store
+Name[pt_BR]=Azure Store
+Comment=Install browsers, codecs, Wine components and useful apps
+Comment[pt_BR]=Instale navegadores, codecs, componentes do Wine e apps úteis
+Exec=azure-store
+Icon=azure-store
+Terminal=false
+StartupNotify=true
+Categories=System;PackageManager;Settings;
+Keywords=store;install;apps;codecs;wine;
+Keywords[pt_BR]=loja;instalar;aplicativos;codecs;wine;

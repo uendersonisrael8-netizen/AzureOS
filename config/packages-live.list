@@ -1,0 +1,8 @@
+# AzureOS live ISO only — do not install these on a normal system.
+live-boot
+live-config
+live-config-systemd
+live-tools
+user-setup
+squashfs-tools
+xorriso

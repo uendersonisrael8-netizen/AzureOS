@@ -1,0 +1,498 @@
+#!/usr/bin/env python3
+"""Azure Store — a curated, lightweight software store for AzureOS."""
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "/usr/local/lib/azureos")
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Pango  # noqa: E402
+
+from azureos_core import apt_command, package_installed  # noqa: E402
+from azureos_ui import (  # noqa: E402
+    LogView,
+    ProcessRunner,
+    app_header,
+    box,
+    button,
+    clear_box,
+    label,
+    load_css,
+    pill,
+    scrolled_vbox,
+    set_window_icon,
+    setup_gtk,
+    show_error,
+)
+
+CATEGORIES = [
+    ("destaques", "Destaques", "azure-store"),
+    ("navegadores", "Navegadores", "azure-browser"),
+    ("midia", "Multimídia", "azure-sound"),
+    ("wine", "Wine e jogos", "azure-wine"),
+    ("ferramentas", "Ferramentas", "azure-settings"),
+]
+
+PACKAGES = [
+    {
+        "id": "firefox",
+        "name": "Firefox ESR",
+        "summary": "Navegador completo, estável e com bloqueio de rastreadores.",
+        "details": "O navegador padrão do AzureOS. Leve o suficiente para 512 MB e atualizado pela equipe Debian.",
+        "category": "navegadores",
+        "packages": ["firefox-esr"],
+        "icon": "firefox-esr",
+        "fallback": "azure-browser",
+        "tags": ["Navegador", "Privacidade"],
+        "featured": True,
+    },
+    {
+        "id": "chromium",
+        "name": "Chromium",
+        "summary": "Navegador rápido baseado no projeto Chromium.",
+        "details": "Alternativa ao Firefox para sites que exigem o motor Blink. Pode consumir mais memória.",
+        "category": "navegadores",
+        "packages": ["chromium"],
+        "icon": "chromium",
+        "fallback": "azure-browser",
+        "tags": ["Navegador"],
+    },
+    {
+        "id": "codecs",
+        "name": "Pacote de codecs",
+        "summary": "Vídeo, áudio e streaming sem dor de cabeça.",
+        "details": "Instala GStreamer com os plug-ins bons, ruins e feios, além do libavcodec-extra.",
+        "category": "midia",
+        "packages": [
+            "gstreamer1.0-libav",
+            "gstreamer1.0-plugins-good",
+            "gstreamer1.0-plugins-bad",
+            "gstreamer1.0-plugins-ugly",
+            "libavcodec-extra",
+        ],
+        "icon": "azure-sound",
+        "fallback": "azure-sound",
+        "tags": ["Codecs", "Essencial"],
+        "featured": True,
+    },
+    {
+        "id": "vlc",
+        "name": "VLC",
+        "summary": "Reprodutor universal de vídeos, músicas e streams.",
+        "details": "Toca praticamente qualquer formato, inclusive DVDs e streams de rede.",
+        "category": "midia",
+        "packages": ["vlc"],
+        "icon": "vlc",
+        "fallback": "azure-sound",
+        "tags": ["Player", "Vídeo"],
+    },
+    {
+        "id": "gimp",
+        "name": "GIMP",
+        "summary": "Edição de imagens e fotos com ferramentas profissionais.",
+        "details": "Editor raster completo. Recomendado para máquinas com pelo menos 1 GB de RAM.",
+        "category": "ferramentas",
+        "packages": ["gimp"],
+        "icon": "gimp",
+        "fallback": "azure-wallpaper",
+        "tags": ["Imagem", "Criativo"],
+    },
+    {
+        "id": "geany",
+        "name": "Geany",
+        "summary": "Editor de código leve com realce de sintaxe.",
+        "details": "Ideal para editar scripts e projetos pequenos sem abrir um IDE pesado.",
+        "category": "ferramentas",
+        "packages": ["geany"],
+        "icon": "geany",
+        "fallback": "azure-terminal",
+        "tags": ["Código", "Leve"],
+        "featured": True,
+    },
+    {
+        "id": "gparted",
+        "name": "GParted",
+        "summary": "Gerencie partições e discos com segurança.",
+        "details": "Crie, redimensione e verifique partições. Requer autenticação de administrador.",
+        "category": "ferramentas",
+        "packages": ["gparted"],
+        "icon": "gparted",
+        "fallback": "azure-driver",
+        "tags": ["Sistema", "Disco"],
+    },
+    {
+        "id": "vcrun",
+        "name": "Visual C++ 2015–2022",
+        "summary": "Bibliotecas essenciais para muitos programas do Windows.",
+        "details": "Instala o runtime Visual C++ no prefixo do Wine. Necessário para jogos e utilitários.",
+        "category": "wine",
+        "kind": "winetricks",
+        "verb": "vcrun2019",
+        "packages": [],
+        "icon": "azure-wine",
+        "fallback": "azure-wine",
+        "tags": ["Wine", "Runtime", "Essencial"],
+        "featured": True,
+    },
+    {
+        "id": "directx",
+        "name": "DirectX 9",
+        "summary": "Camada DirectX para jogos antigos e médios no Wine.",
+        "details": "Instala d3dx9 e componentes DirectX 9 no prefixo padrão do Wine. Pode demorar alguns minutos.",
+        "category": "wine",
+        "kind": "winetricks",
+        "verb": "directx9",
+        "packages": [],
+        "icon": "azure-wine",
+        "fallback": "azure-wine",
+        "tags": ["Wine", "Jogos"],
+    },
+    {
+        "id": "corefonts",
+        "name": "Fontes Core",
+        "summary": "Fontes clássicas do Windows para aplicativos no Wine.",
+        "details": "Arial, Times New Roman, Verdana e outras fontes usadas por muitos instaladores.",
+        "category": "wine",
+        "kind": "winetricks",
+        "verb": "corefonts",
+        "packages": [],
+        "icon": "azure-wine",
+        "fallback": "azure-wine",
+        "tags": ["Wine", "Fontes"],
+    },
+]
+
+
+def icon_for(item) -> Gtk.Image:
+    icon_name = item.get("icon", "azure-store")
+    candidates = [
+        f"/usr/share/icons/Azure/128x128/apps/{icon_name}.png",
+        f"/usr/share/icons/Azure/64x64/apps/{icon_name}.png",
+    ]
+    for path in candidates:
+        if Path(path).exists():
+            image = Gtk.Image.new_from_file(path)
+            image.set_pixel_size(52)
+            return image
+    theme = Gtk.IconTheme.get_default()
+    if theme.has_icon(icon_name):
+        image = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.DIALOG)
+        image.set_pixel_size(52)
+        return image
+    fallback = item.get("fallback", "azure-store")
+    image = Gtk.Image.new_from_icon_name(fallback, Gtk.IconSize.DIALOG)
+    image.set_pixel_size(52)
+    return image
+
+
+class InstallDialog(Gtk.Dialog):
+    def __init__(self, parent: Gtk.Window, title: str, command: list[str] | None = None,
+                 process=None, on_done=None):
+        super().__init__(title=title, transient_for=parent, modal=True)
+        self.set_default_size(720, 460)
+        self.on_done = on_done
+        self.success = None
+        self.set_deletable(False)
+        self.get_content_area().set_spacing(10)
+        self.get_content_area().set_margin_start(16)
+        self.get_content_area().set_margin_end(16)
+        self.get_content_area().set_margin_top(10)
+        self.get_content_area().set_margin_bottom(10)
+
+        heading = label(title, "title-2")
+        self.get_content_area().pack_start(heading, False, False, 0)
+        self.status = label("Preparando…", "muted tiny", wrap=True)
+        self.get_content_area().pack_start(self.status, False, False, 0)
+
+        self.spinner = Gtk.Spinner()
+        self.spinner.start()
+        spinner_row = box(Gtk.Orientation.HORIZONTAL, 8)
+        spinner_row.pack_start(self.spinner, False, False, 0)
+        spinner_row.pack_start(label("Aguarde. Não feche esta janela.", "muted tiny"), False, False, 0)
+        self.get_content_area().pack_start(spinner_row, False, False, 0)
+
+        self.log = LogView(230)
+        self.get_content_area().pack_start(self.log, True, True, 0)
+        self.add_button("Fechar", Gtk.ResponseType.CLOSE)
+        self.get_widget_for_response(Gtk.ResponseType.CLOSE).set_sensitive(False)
+        self.connect("response", lambda *_: self.destroy())
+        self.show_all()
+
+        if process is not None:
+            self.runner = ProcessRunner([], on_line=self._line, on_done=self._done)
+            self.runner.process = process
+            from gi.repository import GLib
+            GLib.io_add_watch(process.stdout, GLib.IO_IN | GLib.IO_HUP, self.runner._readable)
+        else:
+            self.runner = ProcessRunner(
+                command or [],
+                on_line=self._line,
+                on_done=self._done,
+            )
+            self.runner.start()
+
+    def _line(self, line: str) -> None:
+        self.log.append(line)
+        lower = line.lower()
+        if "error" in lower or "erro" in lower or "failed" in lower:
+            self.status.set_text("O gerenciador de pacotes relatou um problema…")
+        elif "installing" in lower or "instalando" in lower:
+            self.status.set_text("Instalando componentes…")
+        elif "update" in lower or "atualizando" in lower:
+            self.status.set_text("Atualizando a lista de pacotes…")
+
+    def _done(self, code: int) -> None:
+        self.spinner.stop()
+        self.set_deletable(True)
+        self.success = code == 0
+        if code == 0:
+            self.status.set_text("Concluído com sucesso.")
+        else:
+            self.status.set_text(f"A operação terminou com código {code}. Veja o log acima.")
+        self.get_widget_for_response(Gtk.ResponseType.CLOSE).set_sensitive(True)
+        if self.on_done:
+            self.on_done(code)
+
+
+class StoreWindow(Gtk.ApplicationWindow):
+    def __init__(self, app: Gtk.Application):
+        super().__init__(application=app, title="Azure Store")
+        self.set_default_size(1060, 720)
+        self.set_size_request(880, 600)
+        set_window_icon(self, "azure-store")
+        self.get_style_context().add_class("azure-window")
+
+        outer = box(Gtk.Orientation.VERTICAL, 0)
+        self.add(outer)
+        outer.pack_start(app_header("Azure Store", "Software selecionado para o AzureOS",
+                                    icon="azure-store"), False, False, 0)
+
+        columns = box(Gtk.Orientation.HORIZONTAL, 0)
+        outer.pack_start(columns, True, True, 0)
+
+        sidebar = box(Gtk.Orientation.VERTICAL, 5, "sidebar")
+        sidebar.set_size_request(214, -1)
+        sidebar.set_margin_start(12)
+        sidebar.set_margin_top(12)
+        sidebar.set_margin_bottom(12)
+        columns.pack_start(sidebar, False, False, 0)
+
+        brand = box(Gtk.Orientation.HORIZONTAL, 9)
+        logo_path = Path("/usr/share/icons/Azure/64x64/apps/azure-store.png")
+        if logo_path.exists():
+            image = Gtk.Image.new_from_file(str(logo_path))
+            image.set_pixel_size(34)
+            brand.pack_start(image, False, False, 0)
+        brand_text = box(Gtk.Orientation.VERTICAL, 0)
+        brand_text.pack_start(label("Azure Store", "title-3"), False, False, 0)
+        brand_text.pack_start(label("curadoria AzureOS", "tiny muted"), False, False, 0)
+        brand.pack_start(brand_text, False, False, 0)
+        brand.set_margin_bottom(6)
+        sidebar.pack_start(brand, False, False, 0)
+
+        self.search = Gtk.SearchEntry()
+        self.search.set_placeholder_text("Buscar software…")
+        self.search.get_style_context().add_class("search-entry")
+        self.search.connect("search-changed", self.on_search)
+        sidebar.pack_start(self.search, False, False, 0)
+
+        self.nav_buttons = {}
+        for key, title, icon in CATEGORIES:
+            button_widget = Gtk.ToggleButton()
+            row = box(Gtk.Orientation.HORIZONTAL, 8)
+            image = Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.BUTTON)
+            row.pack_start(image, False, False, 0)
+            row.pack_start(label(title, "nav-label"), False, False, 0)
+            button_widget.add(row)
+            button_widget.get_style_context().add_class("nav-button")
+            button_widget.connect("toggled", self.on_nav, key)
+            sidebar.pack_start(button_widget, False, False, 0)
+            self.nav_buttons[key] = button_widget
+
+        sidebar.pack_start(box(Gtk.Orientation.VERTICAL, 0), True, True, 0)
+        storage = box(Gtk.Orientation.VERTICAL, 3, "card")
+        storage.pack_start(label("Instalação segura", "title-3"), False, False, 0)
+        storage.pack_start(label("Os pacotes vêm dos repositórios oficiais do Debian. "
+                                 "Você será autenticado pelo PolicyKit antes de instalar.",
+                                 "muted tiny", wrap=True), False, False, 0)
+        sidebar.pack_start(storage, False, False, 0)
+
+        self.content_stack = Gtk.Stack()
+        self.content_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.content_stack.set_transition_duration(180)
+        columns.pack_start(self.content_stack, True, True, 0)
+
+        self.pages = {}
+        for key, title, _icon in CATEGORIES:
+            scroller, content = scrolled_vbox(12, 18)
+            self.pages[key] = content
+            self.content_stack.add_titled(scroller, key, title)
+            if key == "destaques":
+                content.pack_start(self.make_hero(), False, False, 0)
+                content.pack_start(label("Escolhas da equipe", "section-title"), False, False, 0)
+                for item in [p for p in PACKAGES if p.get("featured")]:
+                    content.pack_start(self.make_card(item), False, False, 0)
+            else:
+                heading = label(title, "title-2")
+                heading.set_margin_bottom(2)
+                content.pack_start(heading, False, False, 0)
+                for item in [p for p in PACKAGES if p["category"] == key]:
+                    content.pack_start(self.make_card(item), False, False, 0)
+                if not any(p["category"] == key for p in PACKAGES):
+                    content.pack_start(label("Nada por aqui ainda.", "muted"), False, False, 0)
+
+        self.search_page = box(Gtk.Orientation.VERTICAL, 12)
+        self.search_page.set_margin_start(18)
+        self.search_page.set_margin_end(18)
+        self.search_page.set_margin_top(18)
+        self.search_page.set_margin_bottom(18)
+        search_scroller = Gtk.ScrolledWindow()
+        search_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        search_scroller.add(self.search_page)
+        self.content_stack.add_titled(search_scroller, "busca", "Busca")
+
+        self.footer = label("Dica: mantenha o sistema atualizado pelo Azure Updater.", "muted tiny")
+        self.footer.set_margin_start(18)
+        self.footer.set_margin_bottom(8)
+        outer.pack_start(self.footer, False, False, 0)
+
+        self._selecting = False
+        self.select_category("destaques")
+        self.show_all()
+
+    def make_hero(self) -> Gtk.Box:
+        hero = box(Gtk.Orientation.VERTICAL, 6, "hero")
+        hero.pack_start(label("Software com a cara do AzureOS", "hero-title"), False, False, 0)
+        hero.pack_start(label("Aplicativos leves, codecs e componentes do Wine em poucos cliques. "
+                              "Tudo vem dos repositórios Debian, com autenticação antes de instalar.",
+                              "hero-subtitle", wrap=True), False, False, 0)
+        return hero
+
+    def make_card(self, item) -> Gtk.Box:
+        card = box(Gtk.Orientation.HORIZONTAL, 14, "pkg-card")
+        card.pack_start(icon_for(item), False, False, 0)
+
+        text = box(Gtk.Orientation.VERTICAL, 2)
+        title_row = box(Gtk.Orientation.HORIZONTAL, 8)
+        title_row.pack_start(label(item["name"], "pkg-name"), False, False, 0)
+        for tag in item.get("tags", [])[:2]:
+            tag_label = label(tag.upper(), "tag")
+            title_row.pack_start(tag_label, False, False, 0)
+        text.pack_start(title_row, False, False, 0)
+        text.pack_start(label(item["summary"], "pkg-desc", wrap=True), False, False, 0)
+        details = label(item["details"], "muted tiny", wrap=True)
+        details.set_max_width_chars(80)
+        text.pack_start(details, False, False, 0)
+        card.pack_start(text, True, True, 0)
+
+        action_box = box(Gtk.Orientation.VERTICAL, 3)
+        action_box.set_valign(Gtk.Align.CENTER)
+        installed = item.get("kind") != "winetricks" and item.get("packages") and all(
+            package_installed(pkg) for pkg in item["packages"]
+        ) if item.get("packages") else False
+        action = button("Instalado" if installed else ("Instalar" if item.get("kind") != "winetricks" else "Aplicar"),
+                        None, "suggested-action")
+        action.set_sensitive(not installed)
+        action.connect("clicked", lambda _b, it=item, btn=action: self.install(it, btn))
+        action_box.pack_start(action, False, False, 0)
+        if item.get("kind") == "winetricks":
+            action_box.pack_start(label("Wine", "tiny muted"), False, False, 0)
+        card.pack_start(action_box, False, False, 0)
+        return card
+
+    def select_category(self, key: str) -> None:
+        self._selecting = True
+        for name, widget in self.nav_buttons.items():
+            widget.set_active(name == key)
+        self._selecting = False
+        self.content_stack.set_visible_child_name(key)
+
+    def on_nav(self, widget: Gtk.ToggleButton, key: str) -> None:
+        if self._selecting:
+            return
+        if widget.get_active():
+            self._selecting = True
+            for name, other in self.nav_buttons.items():
+                if name != key:
+                    other.set_active(False)
+            self._selecting = False
+            self.content_stack.set_visible_child_name(key)
+
+    def on_search(self, entry: Gtk.SearchEntry) -> None:
+        text = entry.get_text().strip().lower()
+        if not text:
+            self.select_category("destaques")
+            return
+        clear_box(self.search_page)
+        heading = label(f"Resultados para “{entry.get_text().strip()}”", "title-2")
+        self.search_page.pack_start(heading, False, False, 0)
+        results = [
+            item for item in PACKAGES
+            if text in item["name"].lower() or text in item["summary"].lower()
+            or text in item["details"].lower() or any(text in tag.lower() for tag in item.get("tags", []))
+        ]
+        if not results:
+            self.search_page.pack_start(label("Nenhum software encontrado. Tente outro termo.", "muted"), False, False, 0)
+        for item in results:
+            self.search_page.pack_start(self.make_card(item), False, False, 0)
+        self._selecting = True
+        for widget in self.nav_buttons.values():
+            widget.set_active(False)
+        self._selecting = False
+        self.content_stack.set_visible_child_name("busca")
+        self.search_page.show_all()
+
+    def install(self, item, action_button: Gtk.Button) -> None:
+        action_button.set_sensitive(False)
+        if item.get("kind") == "winetricks":
+            if not shutil.which("winetricks"):
+                show_error(self, "Wine não encontrado", "O winetricks não está instalado. Reinstale o suporte ao Wine.")
+                action_button.set_sensitive(True)
+                return
+            command = ["env", "WINEDLLOVERRIDES=mscoree,mshtml=", "winetricks", "-q", item["verb"]]
+            title = f"Wine — {item['name']}"
+            env_note = "O Wine pode abrir janelas de instalação. Não feche esta janela."
+            self.footer.set_text(env_note)
+        else:
+            command = apt_command(item.get("packages", []))
+            title = f"Instalar {item['name']}"
+            if not command:
+                action_button.set_sensitive(True)
+                return
+
+        def refresh(code: int) -> None:
+            action_button.set_sensitive(True)
+            if item.get("kind") != "winetricks" and item.get("packages"):
+                if all(package_installed(pkg) for pkg in item["packages"]):
+                    action_button.set_label("Instalado")
+                    action_button.set_sensitive(False)
+            if code != 0:
+                show_error(self, "A operação não foi concluída",
+                           "Veja o log da instalação para mais detalhes. "
+                           "Verifique sua conexão e tente novamente.")
+
+        dialog = InstallDialog(self, title, command, on_done=refresh)
+        dialog.connect("destroy", lambda *_: self.footer.set_text(
+            "Dica: mantenha o sistema atualizado pelo Azure Updater."))
+
+
+def main() -> int:
+    app = setup_gtk("org.azureos.Store")
+    load_css()
+
+    def activate(_app):
+        window = StoreWindow(app)
+        window.present()
+
+    app.connect("activate", activate)
+    return app.run(sys.argv)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

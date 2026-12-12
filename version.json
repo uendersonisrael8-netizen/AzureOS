@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "codename": "Azure Wave",
+  "release_date": "2026-12-12",
+  "channel": "stable",
+  "repo": "uendersonisrael8-netizen/AzureOS",
+  "branch": "main",
+  "iso_name": "AzureOS-64bit.iso",
+  "iso_url": "https://github.com/uendersonisrael8-netizen/AzureOS/releases/latest/download/AzureOS-64bit.iso",
+  "sha256": "",
+  "min_updater": "1.0.0",
+  "changelog": [
+    "Primeira versão pública do AzureOS 64-bit (amd64).",
+    "Desktop Openbox + Tint2 + Plank + Rofi com tema Azure Glass.",
+    "Picom 12 com animações de zoom/fade no estilo macOS e backend xrender.",
+    "Wine64/Wine32 com binfmt, MIME, wineserver no boot e winetricks.",
+    "Azure Installer, Azure Control Center, Azure Store, Driver Manager e Updater.",
+    "Modo Turbo RAM na barra superior e zram configurado para PCs de 256 MB."
+  ]
+}

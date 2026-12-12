@@ -1,0 +1,171 @@
+/* AzureOS Rofi — glossy blue glass launcher */
+* {
+    az-bg:        #04182aee;
+    az-bg-solid:  #04182a;
+    az-panel:     #0a3552dd;
+    az-line:      #58ddff77;
+    az-line-2:    #b8f6ffbb;
+    az-accent:    #38ccff;
+    az-accent-2:  #0a76ad;
+    az-ink:       #eafbff;
+    az-muted:     #8db9cc;
+    az-sel:       #1f9fd0dd;
+    az-danger:    #ff7f9a;
+    background-color: transparent;
+    text-color: @az-ink;
+}
+
+configuration {
+    font: "Cantarell 11";
+    show-icons: true;
+    icon-theme: "Azure";
+    display-drun: "Aplicativos";
+    display-run: "Executar";
+    display-window: "Janelas";
+    drun-display-format: "{name}";
+    disable-history: false;
+    sidebar-mode: false;
+}
+
+window {
+    width: 720px;
+    border: 2px;
+    border-color: @az-line-2;
+    border-radius: 20px;
+    background-color: @az-bg;
+    padding: 16px;
+    children: [ mainbox ];
+}
+
+mainbox {
+    spacing: 12px;
+    children: [ inputbar, message, listview ];
+}
+
+inputbar {
+    background-color: @az-panel;
+    border: 1px solid @az-line;
+    border-radius: 13px;
+    padding: 12px 16px;
+    spacing: 10px;
+    children: [ prompt, entry ];
+}
+
+prompt {
+    text-color: @az-accent;
+    font: "Cantarell Bold 12";
+    padding: 0 6px 0 0;
+}
+
+entry {
+    placeholder: "Pesquisar aplicativos, arquivos ou comandos…";
+    placeholder-color: @az-muted;
+    text-color: @az-ink;
+    cursor: text;
+    font: "Cantarell 13";
+}
+
+message {
+    background-color: transparent;
+    border: 0;
+    padding: 0;
+    text-color: @az-muted;
+}
+
+listview {
+    background-color: transparent;
+    border: 0;
+    padding: 2px;
+    lines: 8;
+    columns: 2;
+    spacing: 8px;
+    scrollbar: true;
+    fixed-height: false;
+    dynamic: true;
+}
+
+element {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    padding: 9px 12px;
+    spacing: 12px;
+    text-color: @az-ink;
+}
+
+element normal.normal {
+    background-color: transparent;
+}
+
+element alternate.normal {
+    background-color: transparent;
+}
+
+element selected {
+    background-color: @az-sel;
+    border: 1px solid @az-line-2;
+    text-color: #ffffff;
+}
+
+element-text {
+    background-color: transparent;
+    text-color: inherit;
+    font: "Cantarell 11";
+    vertical-align: 0.5;
+}
+
+element-icon {
+    background-color: transparent;
+    size: 30px;
+    vertical-align: 0.5;
+}
+
+element selected element-text {
+    text-color: #ffffff;
+}
+
+scrollbar {
+    width: 7px;
+    border: 0;
+    handle-width: 7px;
+    handle-color: @az-accent;
+    background-color: transparent;
+}
+
+mode-switcher {
+    background-color: transparent;
+    spacing: 8px;
+    border: 0;
+}
+
+button {
+    background-color: @az-panel;
+    border: 1px solid @az-line;
+    border-radius: 9px;
+    padding: 7px 12px;
+    text-color: @az-ink;
+}
+
+button selected {
+    background-color: @az-accent-2;
+    border-color: @az-line-2;
+    text-color: #ffffff;
+}
+
+error {
+    background-color: @az-bg-solid;
+    border: 1px solid @az-danger;
+    border-radius: 12px;
+    text-color: @az-danger;
+    padding: 10px;
+}
+
+textbox {
+    background-color: transparent;
+    text-color: @az-ink;
+    border: 0;
+}
+
+case-indicator {
+    text-color: @az-muted;
+}

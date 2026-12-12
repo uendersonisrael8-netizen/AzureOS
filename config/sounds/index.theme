@@ -1,0 +1,8 @@
+[Sound Theme]
+Name=Azure
+Comment=AzureOS crystal/water sound theme
+Inherits=freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

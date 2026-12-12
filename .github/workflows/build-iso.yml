@@ -1,0 +1,120 @@
+name: Build AzureOS ISO
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag para publicar o ISO (ex.: v1.0.0). Vazio = apenas compilar."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: azureos-iso-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compilar AzureOS 64-bit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Liberar espaço em disco
+        run: |
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost \
+            /usr/share/swift \
+            /opt/az \
+            /usr/local/.ghcup \
+            /usr/share/miniconda \
+            /opt/microsoft \
+            /usr/local/julia* || true
+          sudo apt-get clean
+          df -h /
+
+      - name: Instalar ferramentas do host
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends \
+            debootstrap squashfs-tools xorriso mtools dosfstools \
+            grub-common grub2-common grub-pc-bin grub-efi-amd64-bin \
+            zstd xz-utils curl ca-certificates
+
+      - name: Compilar o ISO
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: sudo -E bash build-iso.sh
+
+      - name: Verificar o ISO
+        run: |
+          test -s AzureOS-64bit.iso
+          sha256sum -c AzureOS-64bit.iso.sha256
+          cat AzureOS-64bit.iso.build-info.txt
+          ls -lh AzureOS-64bit.iso AzureOS-64bit.iso.sha256
+          df -h /
+
+      - name: Identificar a tag de publicação
+        id: meta
+        shell: bash
+        run: |
+          TAG=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          if [ -n "${{ inputs.release_tag }}" ]; then
+            TAG="${{ inputs.release_tag }}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG"
+
+      - name: Publicar a release com o ISO
+        if: steps.meta.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "AzureOS ${TAG#v}" --generate-notes
+          gh release upload "$TAG" \
+            AzureOS-64bit.iso \
+            AzureOS-64bit.iso.sha256 \
+            AzureOS-64bit.iso.build-info.txt \
+            --clobber
+
+      - name: Guardar checksum e informações do build
+        uses: actions/upload-artifact@v4
+        with:
+          name: AzureOS-build-${{ github.run_number }}
+          path: |
+            AzureOS-64bit.iso.sha256
+            AzureOS-64bit.iso.build-info.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Resumo
+        run: |
+          {
+            echo "## AzureOS 64-bit"
+            echo ""
+            echo "- Commit: \`${GITHUB_SHA:0:8}\`"
+            echo "- Kernel: $(grep '^kernel:' AzureOS-64bit.iso.build-info.txt | cut -d' ' -f2-)"
+            echo "- Tamanho: $(du -h AzureOS-64bit.iso | cut -f1)"
+            echo "- SHA-256: \`$(cut -d' ' -f1 AzureOS-64bit.iso.sha256)\`"
+            if [ -n "${{ steps.meta.outputs.tag }}" ]; then
+              echo "- Release: ${{ steps.meta.outputs.tag }}"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

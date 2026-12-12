@@ -1,0 +1,31 @@
+#!/bin/sh
+# Tiny tint2 executor: memory + CPU with Pango markup.
+# Kept in POSIX sh so it starts instantly on a 256 MB machine.
+set -eu
+
+read -r total available <<EOF
+$(awk '/MemTotal/ {t=$2} /MemAvailable/ {a=$2} END {print t, a}' /proc/meminfo)
+EOF
+[ -n "${total:-}" ] && [ "$total" -gt 0 ] || exit 0
+mem=$(( (total - available) * 100 / total ))
+
+read -r cpu_idle1 cpu_total1 <<EOF
+$(awk '/^cpu / {idle=$4+$5; total=0; for (i=2; i<=NF; i++) total+=$i; print idle, total; exit}' /proc/stat)
+EOF
+sleep 0.12
+read -r cpu_idle2 cpu_total2 <<EOF
+$(awk '/^cpu / {idle=$4+$5; total=0; for (i=2; i<=NF; i++) total+=$i; print idle, total; exit}' /proc/stat)
+EOF
+cpu=0
+delta=$((cpu_total2 - cpu_total1))
+[ "$delta" -gt 0 ] && cpu=$(( (delta - (cpu_idle2 - cpu_idle1)) * 100 / delta ))
+
+if [ "$mem" -ge 85 ]; then mem_color="#ff7f9a"
+elif [ "$mem" -ge 65 ]; then mem_color="#ffd479"
+else mem_color="#8ff0ff"; fi
+if [ "$cpu" -ge 85 ]; then cpu_color="#ff7f9a"
+elif [ "$cpu" -ge 65 ]; then cpu_color="#ffd479"
+else cpu_color="#b9f7ff"; fi
+
+printf '<span foreground="%s" weight="bold">RAM</span> <span foreground="%s">%s%%</span>  <span foreground="#5f9fb8">│</span>  <span foreground="%s" weight="bold">CPU</span> <span foreground="%s">%s%%</span>\n' \
+  "$mem_color" "$mem_color" "$mem" "$cpu_color" "$cpu_color" "$cpu"

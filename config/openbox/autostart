@@ -1,0 +1,36 @@
+#!/bin/sh
+# AzureOS Openbox autostart — the lightweight desktop stack.
+# Components are checked with pgrep so `openbox --restart` never duplicates them.
+
+start_if_missing() {
+  pattern="$1"
+  shift
+  if ! pgrep -x "$pattern" >/dev/null 2>&1; then
+    "$@" >/dev/null 2>&1 &
+  fi
+}
+
+start_if_missing picom /usr/local/bin/azure-picom-start
+start_if_missing tint2 tint2 -c "$HOME/.config/tint2/tint2rc"
+start_if_missing plank plank
+start_if_missing dunst dunst
+start_if_missing nm-applet nm-applet
+start_if_missing pasystray pasystray
+start_if_missing xfce4-power-manager xfce4-power-manager
+start_if_missing lxpolkit lxpolkit
+start_if_missing blueman-applet blueman-applet
+
+# Policy agent fallback for systems that ship GNOME's agent instead of lxpolkit.
+if ! pgrep -x lxpolkit >/dev/null 2>&1; then
+  if [ -x /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 ]; then
+    /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &
+  fi
+fi
+
+# First-run welcome. The application itself records that it has been shown.
+/usr/local/bin/azure-welcome --first-run >/dev/null 2>&1 &
+
+# Refresh the update badge quietly in the background.
+if [ -x /usr/local/bin/azure-update-check ]; then
+  /usr/local/bin/azure-update-check --quiet >/dev/null 2>&1 &
+fi

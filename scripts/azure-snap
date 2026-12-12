@@ -1,0 +1,53 @@
+#!/bin/sh
+# macOS/Windows-style window snapping for Openbox, driven by xdotool + wmctrl.
+set -eu
+
+action="${1:-}"
+win=$(xdotool getactivewindow 2>/dev/null) || exit 0
+[ -n "$win" ] || exit 0
+
+panel=36
+read -r width height <<EOF
+$(xdotool getdisplaygeometry)
+EOF
+work_height=$((height - panel))
+[ "$work_height" -gt 100 ] || work_height=$height
+
+unmaximize() {
+  wmctrl -ir "$win" -b remove,maximized_vert,maximized_horz 2>/dev/null || true
+}
+
+case "$action" in
+  left)
+    unmaximize
+    wmctrl -ir "$win" -e "0,0,$panel,$((width / 2)),$work_height"
+    ;;
+  right)
+    unmaximize
+    wmctrl -ir "$win" -e "0,$((width / 2)),$panel,$((width / 2)),$work_height"
+    ;;
+  maximize)
+    wmctrl -ir "$win" -b add,maximized_vert,maximized_horz
+    ;;
+  unmaximize)
+    wmctrl -ir "$win" -b remove,maximized_vert,maximized_horz
+    ;;
+  top)
+    unmaximize
+    wmctrl -ir "$win" -e "0,0,$panel,$width,$((work_height / 2))"
+    ;;
+  bottom)
+    unmaximize
+    wmctrl -ir "$win" -e "0,0,$((panel + work_height / 2)),$width,$((work_height / 2))"
+    ;;
+  center)
+    unmaximize
+    wmctrl -ir "$win" -e "0,$(( (width - width * 2 / 3) / 2 )),$((panel + 40)),$((width * 2 / 3)),$((work_height - 80))"
+    ;;
+  *)
+    echo "uso: azure-snap left|right|top|bottom|maximize|unmaximize|center" >&2
+    exit 2
+    ;;
+esac
+
+azure-play-sound click.wav >/dev/null 2>&1 || true

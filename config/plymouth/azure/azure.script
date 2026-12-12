@@ -1,0 +1,66 @@
+# AzureOS Plymouth boot splash — deep blue glass with a crystal pulse.
+# Kept intentionally simple so it works on old GPUs and in VMs.
+
+Window.SetBackgroundTopColor(0.008, 0.070, 0.133);
+Window.SetBackgroundBottomColor(0.001, 0.010, 0.020);
+
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+
+logo = Image("logo.png");
+logo_x = screen_width / 2 - logo.GetWidth() / 2;
+logo_y = screen_height / 2 - logo.GetHeight() / 2 - 70;
+logo_sprite = Sprite(logo);
+logo_sprite.SetX(logo_x);
+logo_sprite.SetY(logo_y);
+
+title = Image.Text("AzureOS", 0.91, 0.98, 1.0);
+title_sprite = Sprite(title);
+title_sprite.SetX(screen_width / 2 - title.GetWidth() / 2);
+title_sprite.SetY(logo_y + logo.GetHeight() + 26);
+
+subtitle = Image.Text("Iniciando a experiência azul", 0.55, 0.78, 0.88);
+subtitle_sprite = Sprite(subtitle);
+subtitle_sprite.SetX(screen_width / 2 - subtitle.GetWidth() / 2);
+subtitle_sprite.SetY(title_sprite.GetY() + title.GetHeight() + 10);
+
+dot1 = Image("dot.png");
+dot2 = Image("dot.png");
+dot3 = Image("dot.png");
+dot_y = subtitle_sprite.GetY() + subtitle.GetHeight() + 22;
+dot_gap = dot1.GetWidth() + 14;
+dot_start = screen_width / 2 - (dot_gap * 2 + dot1.GetWidth()) / 2;
+
+dot1_sprite = Sprite(dot1);
+dot2_sprite = Sprite(dot2);
+dot3_sprite = Sprite(dot3);
+dot1_sprite.SetX(dot_start);
+dot2_sprite.SetX(dot_start + dot_gap);
+dot3_sprite.SetX(dot_start + dot_gap * 2);
+dot1_sprite.SetY(dot_y);
+dot2_sprite.SetY(dot_y);
+dot3_sprite.SetY(dot_y);
+
+counter = 0;
+
+fun refresh_callback()
+{
+    counter = counter + 1;
+    frame = counter % 36;
+    dot1_sprite.SetOpacity(frame < 12 ? 1.0 : 0.25);
+    dot2_sprite.SetOpacity(frame >= 12 && frame < 24 ? 1.0 : 0.25);
+    dot3_sprite.SetOpacity(frame >= 24 ? 1.0 : 0.25);
+}
+
+fun quit_callback()
+{
+    logo_sprite.SetOpacity(0.0);
+    title_sprite.SetOpacity(0.0);
+    subtitle_sprite.SetOpacity(0.0);
+    dot1_sprite.SetOpacity(0.0);
+    dot2_sprite.SetOpacity(0.0);
+    dot3_sprite.SetOpacity(0.0);
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
+Plymouth.SetQuitFunction(quit_callback);

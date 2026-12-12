@@ -1,0 +1,22 @@
+# build output
+build/
+dist/
+*.iso
+*.iso.sha256
+*.iso.build-info.txt
+*.squashfs
+*.log
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# editors / OS
+.DS_Store
+Thumbs.db
+*.swp
+
+# local secrets
+.env

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Azure Driver Manager
+Name[pt_BR]=Gerenciador de Drivers Azure
+Comment=Detect hardware, firmware, microcode and graphics drivers
+Comment[pt_BR]=Detecta hardware, firmware, microcódigo e drivers de vídeo
+Exec=azure-driver-manager
+Icon=azure-driver
+Terminal=false
+StartupNotify=true
+Categories=System;Settings;HardwareSettings;
+Keywords=driver;firmware;nvidia;intel;amd;wifi;
+Keywords[pt_BR]=driver;firmware;nvidia;intel;amd;wifi;

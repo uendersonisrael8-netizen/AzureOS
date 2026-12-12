@@ -1,0 +1,209 @@
+# AzureOS top panel — glass azure, lightweight and touch friendly
+# ---------------------------------------------------------------
+# Gradients
+gradient = vertical
+start_color = #0b3e66 92
+end_color = #020c18 94
+
+gradient = vertical
+start_color = #3cc9f4 72
+end_color = #075a8c 82
+
+gradient = vertical
+start_color = #59dcff 82
+end_color = #0a76ad 88
+
+gradient = vertical
+start_color = #0a3c61 96
+end_color = #03111f 98
+
+# Backgrounds
+# 1 — panel
+rounded = 0
+border_width = 1
+border_sides = B
+background_color = #03101f 88
+border_color = #5fe5ff 45
+gradient_id = 1
+
+# 2 — task hover / normal
+rounded = 8
+border_width = 1
+background_color = #2bb5e0 16
+border_color = #7debff 25
+
+# 3 — task active
+rounded = 8
+border_width = 1
+background_color = #32c7f4 42
+border_color = #b8f6ff 68
+gradient_id = 2
+
+# 4 — button hover / turbo
+rounded = 8
+border_width = 1
+background_color = #3fd1ff 24
+border_color = #9df2ff 55
+gradient_id = 3
+
+# 5 — tooltip
+rounded = 8
+border_width = 1
+background_color = #04182a 97
+border_color = #58ddff 60
+
+# 6 — clock
+rounded = 8
+border_width = 0
+background_color = #ffffff 0
+border_color = #ffffff 0
+
+# Panel
+panel_monitor = all
+panel_position = top center horizontal
+panel_size = 100% 36
+panel_margin = 0 0
+panel_padding = 8 3 5
+panel_background_id = 1
+panel_layer = top
+strut_policy = follow_size
+panel_window_name = AzurePanel
+font_shadow = 1
+wm_menu = 0
+mouse_effects = 1
+disable_transparency = 0
+
+# Launcher
+launcher_padding = 0 0 0
+launcher_background_id = 0
+launcher_icon_size = 20
+launcher_icon_theme = Azure
+launcher_icon_theme_override = 1
+launcher_tooltip = 1
+
+# Panel items: menu, taskbar, systray, system status, turbo, clock, power
+panel_items = PTSEPCP
+
+# Taskbar
+taskbar_mode = single_desktop
+taskbar_hide_if_empty = 0
+taskbar_distribute_size = 1
+taskbar_padding = 4 0 2
+taskbar_background_id = 0
+taskbar_active_background_id = 0
+taskbar_name = 0
+taskbar_sort_order = mru
+task_align = left
+
+task_icon = 1
+task_text = 1
+task_centered = 1
+task_tooltip = 1
+task_maximum_size = 230 32
+task_padding = 8 2 4
+task_font = Cantarell 9
+task_font_color = #d8f7ff 94
+task_icon_asb = 100 0 0
+task_background_id = 0
+task_active_background_id = 3
+task_urgent_background_id = 4
+task_iconified_font_color = #7da8bd 82
+task_iconified_background_id = 0
+
+# System tray
+systray_padding = 6 2 4
+systray_background_id = 0
+systray_sort = ascending
+systray_icon_size = 18
+systray_icon_asb = 100 0 0
+systray_monitor = primary
+
+# Clock
+time1_format = %H:%M
+time1_font = Cantarell Bold 10
+time2_format = %a, %d %b
+time2_font = Cantarell 7
+clock_font_color = #e9fbff 100
+clock_padding = 8 1
+clock_background_id = 6
+clock_tooltip = %A, %d de %B de %Y
+clock_lclick_command = gsimplecal
+clock_rclick_command = azure-control-center --tab system
+
+# Executor: CPU/RAM/network
+execp = new
+execp_command = /usr/local/bin/azure-status
+execp_interval = 3
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_font = Cantarell 9
+execp_font_color = #cdefff 94
+execp_markup = 1
+execp_background_id = 0
+execp_centered = 0
+execp_padding = 8 0
+execp_tooltip = Clique para abrir o monitor do sistema
+execp_lclick_command = azure-control-center --tab system
+execp_rclick_command = azure-turbo-gui
+
+# Button 1: Azure menu
+button = new
+button_icon = /usr/share/icons/Azure/64x64/apps/azure-menu.png
+button_text =
+button_tooltip = Menu de aplicativos (Super + Espaço)
+button_font = Cantarell Bold 9
+button_font_color = #e9fbff 100
+button_background_id = 0
+button_centered = 0
+button_padding = 9 2 2
+button_max_icon_size = 22
+button_lclick_command = rofi -show drun
+button_rclick_command = rofi -show run
+
+# Button 2: Turbo RAM
+button = new
+button_icon = /usr/share/icons/Azure/64x64/apps/azure-turbo.png
+button_text = TURBO
+button_tooltip = Modo Turbo RAM: limpa o cache de memória agora
+button_font = Cantarell Bold 8
+button_font_color = #92f1ff 100
+button_background_id = 0
+button_centered = 1
+button_padding = 7 2 4
+button_max_icon_size = 18
+button_lclick_command = azure-turbo-gui
+
+# Button 3: power
+button = new
+button_icon = /usr/share/icons/Azure/64x64/apps/azure-power.png
+button_text =
+button_tooltip = Energia, reiniciar ou sair
+button_font = Cantarell Bold 9
+button_font_color = #e9fbff 100
+button_background_id = 0
+button_centered = 1
+button_padding = 8 2 2
+button_max_icon_size = 20
+button_lclick_command = azure-power-menu
+button_rclick_command = azure-lock
+
+# Tooltips
+tooltip_padding = 8 5
+tooltip_show_timeout = 0.6
+tooltip_hide_timeout = 0.4
+tooltip_background_id = 5
+tooltip_font = Cantarell 9
+tooltip_font_color = #e6faff 100
+
+# Battery (hidden on desktops without a battery)
+battery_hide = never
+battery_low_status = 12
+battery_low_cmd = notify-send -i azure-power "Bateria fraca" "Conecte o carregador."
+bat1_format = %p
+bat2_format = %t
+bat1_font = Cantarell Bold 9
+bat2_font = Cantarell 7
+battery_font_color = #d8f7ff 94
+battery_padding = 6 1
+battery_background_id = 0
+battery_tooltip_enabled = 1

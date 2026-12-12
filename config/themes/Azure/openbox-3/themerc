@@ -1,0 +1,98 @@
+# AzureOS Glass — default deep-blue glass
+padding.width: 6
+padding.height: 5
+border.width: 1
+window.client.padding.width: 0
+window.client.padding.height: 0
+window.handle.width: 0
+
+menu.border.width: 1
+menu.separator.width: 1
+menu.separator.padding.width: 8
+menu.separator.padding.height: 4
+menu.overlap.x: -2
+menu.overlap.y: 0
+
+window.active.border.color: #46D6FF
+window.inactive.border.color: #0A2744
+window.active.title.separator.color: #0B4D86
+window.inactive.title.separator.color: #09233D
+window.active.client.color: #071E35
+window.inactive.client.color: #071E35
+menu.border.color: #3CC7F4
+osd.border.color: #3CC7F4
+
+window.active.label.text.color: #F2FDFF
+window.inactive.label.text.color: #7FA4BA
+window.active.button.unpressed.image.color: #DDFBFF
+window.active.button.pressed.image.color: #9CEBFF
+window.active.button.hover.image.color: #FFFFFF
+window.active.button.disabled.image.color: #4E7B95
+window.inactive.button.unpressed.image.color: #6F96AC
+window.inactive.button.pressed.image.color: #9AC4D8
+window.inactive.button.hover.image.color: #B8DCEA
+window.inactive.button.disabled.image.color: #35566C
+
+window.active.title.bg: Raised Gradient SplitVertical
+window.active.title.bg.color: #0A4C8D
+window.active.title.bg.colorTo: #05213D
+window.active.title.bg.color.splitTo: #57D8FF
+window.active.title.bg.colorTo.splitTo: #0A4275
+window.active.label.bg: Parentrelative
+window.active.handle.bg: Parentrelative
+window.active.grip.bg: Parentrelative
+
+window.inactive.title.bg: Raised Gradient SplitVertical
+window.inactive.title.bg.color: #082A49
+window.inactive.title.bg.colorTo: #051A30
+window.inactive.title.bg.color.splitTo: #10486F
+window.inactive.title.bg.colorTo.splitTo: #0A2E4D
+window.inactive.label.bg: Parentrelative
+window.inactive.handle.bg: Parentrelative
+window.inactive.grip.bg: Parentrelative
+
+window.active.button.unpressed.bg: Parentrelative
+window.active.button.pressed.bg: Parentrelative
+window.active.button.hover.bg: Parentrelative
+window.active.button.disabled.bg: Parentrelative
+window.inactive.button.unpressed.bg: Parentrelative
+window.inactive.button.pressed.bg: Parentrelative
+window.inactive.button.hover.bg: Parentrelative
+window.inactive.button.disabled.bg: Parentrelative
+
+menu.title.bg: Raised Gradient Vertical
+menu.title.bg.color: #0B5C9E
+menu.title.bg.colorTo: #07325B
+menu.title.text.color: #F4FDFF
+menu.title.text.justify: Left
+menu.items.bg: Flat Solid
+menu.items.bg.color: #061B31
+menu.items.text.color: #DDF7FF
+menu.items.disabled.text.color: #64879B
+menu.items.active.bg: Raised Gradient Vertical
+menu.items.active.bg.color: #0E78B8
+menu.items.active.bg.colorTo: #0A4B82
+menu.items.active.text.color: #FFFFFF
+menu.items.active.disabled.text.color: #B2D7E7
+menu.separator.color: #2E8CB8
+menu.separator.width: 1
+menu.separator.padding.width: 10
+menu.separator.padding.height: 5
+
+osd.bg: Flat Solid
+osd.bg.color: #061B31
+osd.border.color: #43CFF7
+osd.border.width: 1
+osd.label.bg: Flat Solid
+osd.label.bg.color: #0D5C96
+osd.hilight.bg: Flat Solid
+osd.hilight.bg.color: #25C4FF
+osd.unhilight.bg: Flat Solid
+osd.unhilight.bg.color: #164C73
+osd.label.text.color: #FFFFFF
+
+window.label.text.justify: Left
+window.active.label.text.font: shadow=y:shadowtint=70:shadowoffset=1
+window.inactive.label.text.font: shadow=y:shadowtint=35:shadowoffset=1
+menu.items.font: shadow=n
+menu.title.text.font: shadow=y:shadowtint=60:shadowoffset=1

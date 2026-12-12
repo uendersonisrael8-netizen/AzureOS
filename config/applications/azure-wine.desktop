@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Wine Configuration
+Name[pt_BR]=Configuração do Wine
+Comment=Configure Wine and Windows applications
+Comment[pt_BR]=Configure o Wine e aplicativos do Windows
+Exec=winecfg
+Icon=azure-wine
+Terminal=false
+StartupNotify=true
+Categories=System;Settings;Emulator;
+Keywords=wine;windows;exe;
+Keywords[pt_BR]=wine;windows;exe;

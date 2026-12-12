@@ -1,0 +1,3 @@
+# AzureOS early OOM guard — keeps the desktop alive when RAM fills up.
+# The avoid list protects the session itself from being killed.
+EARLYOOM_ARGS="-r 60 -m 4 -s 4 --avoid ^(Xorg|X|openbox|tint2|plank|picom|lightdm|sakura|systemd)$"

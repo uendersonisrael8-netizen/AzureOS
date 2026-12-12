@@ -1,0 +1,70 @@
+# AzureOS notifications — deep glass with a cyan rim.
+[global]
+    monitor = 0
+    follow = none
+    width = 360
+    height = 170
+    origin = top-right
+    offset = 16x50
+    scale = 0
+    notification_limit = 4
+    progress_bar = true
+    progress_bar_height = 5
+    progress_bar_frame_width = 1
+    progress_bar_min_width = 150
+    progress_bar_max_width = 340
+    transparency = 6
+    separator_height = 1
+    padding = 14
+    horizontal_padding = 16
+    text_icon_padding = 12
+    frame_width = 1
+    frame_color = "#63deff"
+    separator_color = "#2b86a8"
+    font = Cantarell 10
+    line_height = 4
+    markup = full
+    format = "<b>%s</b>\n%b"
+    alignment = left
+    vertical_alignment = center
+    show_age_threshold = 90
+    ellipsize = middle
+    ignore_newline = no
+    stack_duplicates = true
+    hide_duplicate_count = false
+    show_indicators = yes
+    icon_position = left
+    min_icon_size = 32
+    max_icon_size = 64
+    icon_path = /usr/share/icons/Azure/64x64/apps:/usr/share/icons/Azure/128x128/apps:/usr/share/icons/Adwaita
+    enable_recursive_icon_lookup = true
+    sticky_history = yes
+    history_length = 40
+    dmenu = /usr/bin/dmenu -p dunst:
+    browser = /usr/bin/xdg-open
+    always_run_script = true
+    title = Dunst
+    class = Dunst
+    corner_radius = 12
+    ignore_dbusclose = false
+    mouse_left_click = close_current
+    mouse_middle_click = do_action, close_current
+    mouse_right_click = close_all
+
+[urgency_low]
+    background = "#082436"
+    foreground = "#c9f5ff"
+    frame_color = "#2b86a8"
+    timeout = 5
+
+[urgency_normal]
+    background = "#0a2c46"
+    foreground = "#e9fbff"
+    frame_color = "#63deff"
+    timeout = 8
+
+[urgency_critical]
+    background = "#123f5f"
+    foreground = "#ffffff"
+    frame_color = "#ffb4b4"
+    timeout = 0

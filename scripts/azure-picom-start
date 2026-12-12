@@ -1,0 +1,16 @@
+#!/bin/sh
+# Start picom with the AzureOS animation profile, falling back to the safe
+# profile if the compositor cannot initialise (old GPU / missing XRender).
+set -u
+
+BIN=/usr/local/bin/picom
+[ -x "$BIN" ] || BIN=/usr/bin/picom
+[ -x "$BIN" ] || exit 0
+
+if [ -f /etc/azureos/picom.conf ]; then
+  "$BIN" --config /etc/azureos/picom.conf >/dev/null 2>&1 && exit 0
+fi
+if [ -f /etc/azureos/picom-safe.conf ]; then
+  "$BIN" --config /etc/azureos/picom-safe.conf >/dev/null 2>&1 && exit 0
+fi
+"$BIN" >/dev/null 2>&1 || true

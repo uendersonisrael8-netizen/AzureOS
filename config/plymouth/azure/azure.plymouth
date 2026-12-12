@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=AzureOS
+Description=AzureOS blue glass boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/azure
+ScriptFile=/usr/share/plymouth/themes/azure/azure.script

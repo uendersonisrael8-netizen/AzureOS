@@ -1,0 +1,669 @@
+/* AzureOS Glass — GTK3 theme
+ * A complete Adwaita base with an azure-glass skin. Keep the base import:
+ * it gives every stock widget a full, tested implementation.
+ */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+@define-color az_bg #01050b;
+@define-color az_bg2 #04101d;
+@define-color az_panel #061a2c;
+@define-color az_panel2 #020b15;
+@define-color az_glass rgba(65, 190, 235, 0.14);
+@define-color az_line rgba(80, 190, 235, 0.25);
+@define-color az_line_strong rgba(95, 213, 255, 0.50);
+@define-color az_accent #2bb8f0;
+@define-color az_accent2 #075b8c;
+@define-color az_ink #e6f9ff;
+@define-color az_muted #7298ab;
+@define-color az_dark #010812;
+@define-color az_ok #63f2c0;
+@define-color az_warn #ffd479;
+@define-color az_danger #ff7f9a;
+@define-color az_btn1 rgba(60, 170, 220, 0.18);
+@define-color az_btn2 rgba(5, 36, 58, 0.62);
+@define-color az_btn_hover1 rgba(80, 210, 255, 0.28);
+@define-color az_btn_hover2 rgba(10, 65, 100, 0.68);
+@define-color az_entry rgba(0, 6, 13, 0.78);
+@define-color az_menu rgba(1, 9, 17, 0.98);
+@define-color az_row rgba(255, 255, 255, 0.045);
+@define-color az_row_hover rgba(65, 195, 240, 0.11);
+@define-color az_sel rgba(43, 184, 240, 0.28);
+@define-color az_shadow rgba(0, 0, 0, 0.60);
+
+* {
+  outline-color: alpha(@az_accent, 0.75);
+  outline-style: dashed;
+  outline-width: 1px;
+  outline-offset: -2px;
+}
+
+window,
+.background {
+  background-color: @az_bg;
+  color: @az_ink;
+}
+
+window.azure-window,
+.azure-window {
+  background-image: linear-gradient(155deg, @az_panel 0%, @az_bg2 52%, @az_bg 100%);
+}
+
+window.azure-popup,
+.azure-popup {
+  background-image: linear-gradient(145deg, #0a3557, #031020);
+  border: 1px solid @az_line_strong;
+  border-radius: 18px;
+  box-shadow: 0 18px 48px alpha(@az_shadow, 0.75);
+}
+
+headerbar,
+.titlebar {
+  background-image: linear-gradient(to bottom, @az_btn1, @az_panel);
+  background-color: @az_panel;
+  border: none;
+  border-bottom: 1px solid @az_line;
+  border-radius: 0;
+  box-shadow: inset 0 1px alpha(#ffffff, 0.22);
+  min-height: 44px;
+  padding: 0 10px;
+  color: @az_ink;
+}
+
+headerbar:backdrop,
+.titlebar:backdrop {
+  background-image: linear-gradient(to bottom, rgba(45, 105, 140, 0.20), @az_panel2);
+  color: @az_muted;
+}
+
+headerbar .title {
+  font-weight: 700;
+  color: @az_ink;
+}
+
+headerbar .subtitle {
+  color: @az_muted;
+  font-size: 90%;
+}
+
+button {
+  background-image: linear-gradient(to bottom, @az_btn1, @az_btn2);
+  background-color: @az_panel2;
+  border: 1px solid @az_line;
+  border-radius: 10px;
+  color: @az_ink;
+  padding: 7px 13px;
+  box-shadow: inset 0 1px alpha(#ffffff, 0.18), 0 1px 2px alpha(@az_shadow, 0.35);
+  text-shadow: 0 1px 1px alpha(@az_shadow, 0.55);
+}
+
+button:hover {
+  background-image: linear-gradient(to bottom, @az_btn_hover1, @az_btn_hover2);
+  border-color: @az_line_strong;
+  color: #ffffff;
+}
+
+button:active,
+button:checked {
+  background-image: linear-gradient(to bottom, @az_accent2, #063453);
+  border-color: @az_accent;
+  box-shadow: inset 0 2px 5px alpha(@az_shadow, 0.55);
+}
+
+button:disabled {
+  opacity: 0.42;
+  text-shadow: none;
+}
+
+button.flat {
+  background-image: none;
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+button.flat:hover {
+  background-color: @az_row_hover;
+  border-color: alpha(@az_line, 0.55);
+}
+
+button.suggested-action,
+button.accent {
+  background-image: linear-gradient(to bottom, #55dcff, @az_accent2);
+  background-color: @az_accent2;
+  border-color: #a6f2ff;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+button.suggested-action:hover,
+button.accent:hover {
+  background-image: linear-gradient(to bottom, #8beaff, #0d95d2);
+}
+
+button.destructive-action {
+  background-image: linear-gradient(to bottom, #ff8fa7, #b9274c);
+  border-color: #ffc0cd;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+entry,
+spinbutton,
+combobox button {
+  background-color: @az_entry;
+  border: 1px solid @az_line;
+  border-radius: 9px;
+  color: @az_ink;
+  padding: 7px 11px;
+  caret-color: @az_accent;
+  box-shadow: inset 0 1px 3px alpha(@az_dark, 0.55);
+}
+
+entry:focus,
+spinbutton:focus {
+  border-color: @az_accent;
+  box-shadow: 0 0 0 2px alpha(@az_accent, 0.22), inset 0 1px 3px alpha(@az_dark, 0.5);
+}
+
+entry:disabled,
+spinbutton:disabled {
+  opacity: 0.45;
+}
+
+entry selection,
+textview text selection {
+  background-color: alpha(@az_accent, 0.5);
+  color: #ffffff;
+}
+
+menu,
+.menu,
+.context-menu,
+popover,
+popover.background {
+  background-color: @az_menu;
+  border: 1px solid @az_line;
+  border-radius: 11px;
+  padding: 4px;
+  box-shadow: 0 10px 30px alpha(@az_dark, 0.65);
+  color: @az_ink;
+}
+
+menuitem,
+popover modelbutton {
+  padding: 7px 10px;
+  border-radius: 7px;
+  color: @az_ink;
+}
+
+menuitem:hover,
+popover modelbutton:hover {
+  background-image: linear-gradient(to right, alpha(@az_accent, 0.35), alpha(@az_accent2, 0.25));
+  color: #ffffff;
+}
+
+menuitem:disabled {
+  color: @az_muted;
+}
+
+separator {
+  background-color: @az_line;
+  min-width: 1px;
+  min-height: 1px;
+}
+
+tooltip {
+  background-color: @az_menu;
+  border: 1px solid @az_line_strong;
+  border-radius: 8px;
+  color: @az_ink;
+  box-shadow: 0 4px 14px alpha(@az_dark, 0.6);
+}
+
+tooltip label {
+  padding: 3px 5px;
+}
+
+notebook > header {
+  background-color: transparent;
+  border-color: @az_line;
+}
+
+notebook > header > tabs > tab {
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px 8px 0 0;
+  color: @az_muted;
+  padding: 7px 12px;
+}
+
+notebook > header > tabs > tab:checked {
+  background-image: linear-gradient(to bottom, @az_glass, transparent);
+  border-color: @az_line;
+  border-bottom-color: transparent;
+  color: @az_ink;
+}
+
+treeview.view {
+  background-color: transparent;
+  color: @az_ink;
+  border-color: @az_line;
+}
+
+treeview.view:selected,
+list row:selected,
+list:selected {
+  background-color: @az_sel;
+  color: #ffffff;
+}
+
+treeview.view header button {
+  background-image: none;
+  background-color: transparent;
+  border: none;
+  border-bottom: 1px solid @az_line;
+  border-radius: 0;
+  box-shadow: none;
+  color: @az_muted;
+  font-weight: 700;
+}
+
+list,
+listbox,
+.view {
+  background-color: transparent;
+  color: @az_ink;
+}
+
+list row,
+listbox row {
+  border-radius: 8px;
+  padding: 4px;
+}
+
+list row:hover,
+listbox row:hover {
+  background-color: @az_row_hover;
+}
+
+scrollbar {
+  background-color: transparent;
+  border: none;
+}
+
+scrollbar slider {
+  background-color: alpha(@az_accent, 0.28);
+  border: 1px solid alpha(@az_accent, 0.18);
+  border-radius: 8px;
+  min-width: 7px;
+  min-height: 7px;
+  margin: 2px;
+}
+
+scrollbar slider:hover {
+  background-color: alpha(@az_accent, 0.5);
+}
+
+scrollbar.overlay-indicator slider {
+  background-color: alpha(@az_accent, 0.45);
+}
+
+switch {
+  background-color: alpha(@az_dark, 0.55);
+  border: 1px solid @az_line;
+  border-radius: 999px;
+  min-width: 42px;
+  min-height: 22px;
+}
+
+switch:checked {
+  background-image: linear-gradient(to right, #31c6f7, @az_accent2);
+  border-color: @az_accent;
+}
+
+switch slider {
+  background-color: #f4feff;
+  border-radius: 999px;
+  box-shadow: 0 1px 3px alpha(@az_dark, 0.5);
+  min-width: 18px;
+  min-height: 18px;
+}
+
+checkbutton check,
+radiobutton radio {
+  background-color: @az_entry;
+  border: 1px solid @az_line;
+  border-radius: 5px;
+  min-width: 18px;
+  min-height: 18px;
+}
+
+radiobutton radio {
+  border-radius: 999px;
+}
+
+checkbutton check:checked,
+radiobutton radio:checked {
+  background-image: linear-gradient(to bottom, #57dcff, @az_accent2);
+  border-color: #a6f2ff;
+  color: #ffffff;
+}
+
+scale trough {
+  background-color: alpha(@az_dark, 0.55);
+  border: 1px solid @az_line;
+  border-radius: 999px;
+  min-height: 8px;
+}
+
+scale highlight {
+  background-image: linear-gradient(to right, #49d6ff, @az_accent2);
+  border-radius: 999px;
+}
+
+scale slider {
+  background-color: #effdff;
+  border: 1px solid @az_accent;
+  border-radius: 999px;
+  min-width: 16px;
+  min-height: 16px;
+  box-shadow: 0 1px 4px alpha(@az_dark, 0.5);
+}
+
+progressbar trough {
+  background-color: alpha(@az_dark, 0.5);
+  border: 1px solid @az_line;
+  border-radius: 999px;
+  min-height: 10px;
+}
+
+progressbar progress {
+  background-image: linear-gradient(to right, #47d9ff, @az_accent2);
+  border-radius: 999px;
+  min-height: 10px;
+}
+
+levelbar block.filled {
+  background-image: linear-gradient(to right, #47d9ff, @az_accent2);
+  border-radius: 4px;
+}
+
+spinbutton button {
+  border-radius: 0;
+  padding: 3px 7px;
+}
+
+combobox arrow {
+  color: @az_accent;
+}
+
+frame > border {
+  border: 1px solid @az_line;
+  border-radius: 12px;
+}
+
+frame.flat > border {
+  border: none;
+}
+
+paned > separator {
+  background-color: @az_line;
+  min-width: 1px;
+  min-height: 1px;
+}
+
+calendar {
+  background-color: @az_panel2;
+  border: 1px solid @az_line;
+  border-radius: 10px;
+  color: @az_ink;
+}
+
+calendar:selected {
+  background-color: @az_accent2;
+  color: #ffffff;
+  border-radius: 5px;
+}
+
+/* ---- AzureOS application classes ------------------------------------- */
+
+.sidebar {
+  background-image: linear-gradient(to bottom, @az_panel, @az_bg);
+  border: 1px solid @az_line;
+  border-radius: 18px;
+  padding: 12px;
+}
+
+.sidebar-title {
+  color: @az_accent;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.nav-button {
+  background-image: none;
+  background-color: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  text-shadow: none;
+  padding: 9px 11px;
+  border-radius: 11px;
+  color: @az_muted;
+  font-weight: 600;
+}
+
+.nav-button:hover {
+  background-color: @az_row_hover;
+  border-color: transparent;
+  color: @az_ink;
+}
+
+.nav-button:checked {
+  background-image: linear-gradient(to right, alpha(@az_accent, 0.38), alpha(@az_accent2, 0.20));
+  border-color: @az_line_strong;
+  color: #ffffff;
+  box-shadow: inset 0 1px alpha(#ffffff, 0.22);
+}
+
+.card {
+  background-color: @az_row;
+  border: 1px solid @az_line;
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: inset 0 1px alpha(#ffffff, 0.10);
+}
+
+.card:hover {
+  border-color: @az_line_strong;
+}
+
+.card-strong {
+  background-image: linear-gradient(135deg, @az_glass, @az_panel2);
+  background-color: @az_panel2;
+  border: 1px solid @az_line_strong;
+  border-radius: 18px;
+  padding: 18px;
+  box-shadow: inset 0 1px alpha(#ffffff, 0.18), 0 10px 30px alpha(@az_dark, 0.35);
+}
+
+.hero {
+  background-image: linear-gradient(125deg, @az_accent2, @az_bg2);
+  border: 1px solid @az_line_strong;
+  border-radius: 22px;
+  padding: 22px;
+  box-shadow: inset 0 1px alpha(#ffffff, 0.26), 0 16px 40px alpha(@az_dark, 0.45);
+}
+
+.hero-title {
+  color: #ffffff;
+  font-size: 27px;
+  font-weight: 800;
+}
+
+.hero-subtitle {
+  color: rgba(235, 252, 255, 0.82);
+  font-size: 12px;
+}
+
+.title-1 {
+  color: @az_ink;
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.title-2 {
+  color: @az_ink;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.title-3 {
+  color: @az_ink;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.muted {
+  color: @az_muted;
+}
+
+.tiny {
+  font-size: 10px;
+}
+
+.mono {
+  font-family: "DejaVu Sans Mono", "Cantarell", monospace;
+}
+
+.accent {
+  color: @az_accent;
+}
+
+.ok {
+  color: @az_ok;
+}
+
+.warn {
+  color: @az_warn;
+}
+
+.danger {
+  color: @az_danger;
+}
+
+.pill {
+  background-color: @az_glass;
+  border: 1px solid @az_line;
+  border-radius: 999px;
+  padding: 3px 9px;
+  color: @az_ink;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pill-ok {
+  background-color: alpha(@az_ok, 0.15);
+  border-color: alpha(@az_ok, 0.45);
+  color: @az_ok;
+}
+
+.pill-warn {
+  background-color: alpha(@az_warn, 0.15);
+  border-color: alpha(@az_warn, 0.45);
+  color: @az_warn;
+}
+
+.pill-danger {
+  background-color: alpha(@az_danger, 0.15);
+  border-color: alpha(@az_danger, 0.45);
+  color: @az_danger;
+}
+
+.step-pill {
+  background-color: @az_row;
+  border: 1px solid @az_line;
+  border-radius: 999px;
+  padding: 4px 11px;
+  color: @az_muted;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.step-pill-active {
+  background-image: linear-gradient(to bottom, #49d8ff, @az_accent2);
+  border-color: #a6f2ff;
+  color: #ffffff;
+  box-shadow: 0 2px 8px alpha(@az_accent, 0.28);
+}
+
+.step-pill-done {
+  background-color: alpha(@az_ok, 0.14);
+  border-color: alpha(@az_ok, 0.45);
+  color: @az_ok;
+}
+
+.log-view {
+  background-color: #010912;
+  border: 1px solid @az_line;
+  border-radius: 10px;
+  color: #bdefff;
+  font-family: "DejaVu Sans Mono", monospace;
+  font-size: 9px;
+  padding: 8px;
+}
+
+.disk-row {
+  background-color: @az_row;
+  border: 1px solid @az_line;
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.disk-row:hover {
+  border-color: @az_line_strong;
+  background-color: @az_row_hover;
+}
+
+.disk-title {
+  font-weight: 700;
+  color: @az_ink;
+}
+
+.badge {
+  background-color: alpha(#ffffff, 0.10);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 9px;
+  color: @az_muted;
+}
+
+.badge-danger {
+  background-color: alpha(@az_danger, 0.18);
+  color: @az_danger;
+}
+
+.big-number {
+  color: @az_accent;
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.drop-target {
+  background-color: alpha(@az_accent, 0.12);
+  border: 2px dashed @az_accent;
+  border-radius: 14px;
+}
+
+.search-entry {
+  border-radius: 999px;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.dock-preview {
+  background-color: alpha(@az_dark, 0.35);
+  border: 1px solid @az_line;
+  border-radius: 14px;
+  padding: 6px;
+}

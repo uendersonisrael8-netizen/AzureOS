@@ -1,0 +1,22 @@
+[Default Applications]
+application/x-ms-dos-executable=azure-wine-exec.desktop
+application/x-msdownload=azure-wine-exec.desktop
+application/vnd.microsoft.portable-executable=azure-wine-exec.desktop
+application/x-msi=azure-wine-msi.desktop
+application/x-ms-installer=azure-wine-msi.desktop
+inode/directory=azure-files.desktop
+text/plain=azure-editor.desktop
+text/x-python=azure-editor.desktop
+application/x-shellscript=azure-editor.desktop
+image/png=gpicview.desktop
+image/jpeg=gpicview.desktop
+video/mp4=mpv.desktop
+audio/mpeg=mpv.desktop
+application/pdf=evince.desktop
+application/x-compressed-tar=xarchiver.desktop
+application/zip=xarchiver.desktop
+
+[Added Associations]
+application/x-ms-dos-executable=azure-wine-exec.desktop;wine.desktop;
+application/x-msdownload=azure-wine-exec.desktop;wine.desktop;
+application/x-msi=azure-wine-msi.desktop;

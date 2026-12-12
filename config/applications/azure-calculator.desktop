@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Calculator
+Name[pt_BR]=Calculadora
+Comment=Calculator
+Comment[pt_BR]=Calculadora
+Exec=galculator
+Icon=accessories-calculator
+Terminal=false
+StartupNotify=true
+Categories=Utility;Calculator;

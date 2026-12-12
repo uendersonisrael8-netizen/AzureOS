@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Polkit-protected APT front-end for Azure Store and Driver Manager.
+
+Only package names are accepted; no shell is involved. The helper can also be
+run directly with sudo for debugging.
+"""
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+
+VALID = re.compile(r"^[a-z0-9][a-z0-9+.\-]*(?::(?:i386|amd64))?$")
+
+
+def main() -> int:
+    packages = [arg for arg in sys.argv[1:] if not arg.startswith("-")]
+    if not packages:
+        print("Uso: azure-apt-install pacote [pacote…]", flush=True)
+        return 2
+    invalid = [pkg for pkg in packages if not VALID.match(pkg)]
+    if invalid:
+        print(f"Pacote inválido: {', '.join(invalid)}", flush=True)
+        return 2
+    if os.geteuid() != 0:
+        print("Este helper precisa ser executado como root (pkexec/sudo).", flush=True)
+        return 1
+
+    env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive", "APT_LISTCHANGES_FRONTEND": "none"}
+    print("AzureOS: atualizando a lista de pacotes…", flush=True)
+    result = subprocess.run(
+        ["apt-get", "update", "-o", "Acquire::Retries=3"],
+        env=env,
+    )
+    if result.returncode != 0:
+        print("AzureOS: falha ao atualizar a lista de pacotes.", flush=True)
+        return result.returncode
+
+    print(f"AzureOS: instalando {len(packages)} pacote(s): {' '.join(packages)}", flush=True)
+    result = subprocess.run(
+        [
+            "apt-get", "install", "-y", "--no-install-recommends",
+            "-o", "Dpkg::Options::=--force-confdef",
+            "-o", "Dpkg::Options::=--force-confold",
+            *packages,
+        ],
+        env=env,
+    )
+    if result.returncode == 0:
+        print("AzureOS: instalação concluída.", flush=True)
+    else:
+        print("AzureOS: a instalação falhou. Veja as mensagens acima.", flush=True)
+    return result.returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

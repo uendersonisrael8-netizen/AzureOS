@@ -1,0 +1,69 @@
+# AzureOS desktop defaults (dconf system database)
+# Users can still change these; they are defaults, not locks.
+
+[org/gnome/desktop/interface]
+gtk-theme='Azure'
+icon-theme='Azure'
+cursor-theme='Adwaita'
+cursor-size=24
+font-name='Cantarell 10'
+document-font-name='Cantarell 10'
+monospace-font-name='DejaVu Sans Mono 9'
+color-scheme='prefer-dark'
+enable-animations=true
+text-scaling-factor=1.0
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/azureos/wallpaper.png'
+picture-uri-dark='file:///usr/share/backgrounds/azureos/wallpaper.png'
+picture-options='zoom'
+primary-color='#04182a'
+secondary-color='#020a14'
+
+[org/gnome/desktop/sound]
+theme-name='Azure'
+event-sounds=true
+input-feedback-sounds=false
+
+[org/gnome/desktop/wm/preferences]
+button-layout='close,minimize,maximize:'
+theme='Azure'
+titlebar-font='Cantarell Bold 10'
+num-workspaces=4
+workspace-names=['Principal', 'Navegador', 'Mídia', 'Sistema']
+
+[org/gnome/desktop/notifications]
+show-banners=true
+show-in-lock-screen=false
+
+[org/gnome/desktop/peripherals/touchpad]
+tap-to-click=true
+natural-scroll=false
+two-finger-scrolling-enabled=true
+
+[net/launchpad/plank/docks/dock1]
+theme='Azure'
+icon-size=48
+position='bottom'
+alignment='center'
+items-alignment='center'
+hide-mode='intelligent'
+zoom-enabled=true
+zoom-percent=150
+tooltips-enabled=true
+pressure-reveal=false
+lock-items=false
+show-dock-item=false
+auto-pinning=false
+current-workspace-only=false
+pinned-only=false
+hide-delay=180
+unhide-delay=80
+
+[org/gtk/settings/file-chooser]
+sort-directories-first=true
+show-hidden=false
+
+[org/gtk/gtk4/settings/file-chooser]
+sort-directories-first=true
+show-hidden=false

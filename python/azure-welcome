@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""AzureOS welcome — Tkinter first-run guide and quick launcher."""
+from __future__ import annotations
+
+import subprocess
+import sys
+import tkinter as tk
+from pathlib import Path
+from tkinter import messagebox
+
+sys.path.insert(0, "/usr/local/lib/azureos")
+from azureos_core import get_settings, local_version, save_settings  # noqa: E402
+
+BG = "#04121f"
+BG2 = "#071f34"
+CARD = "#0a2a44"
+CARD_HOVER = "#0e3a5c"
+INK = "#eafbff"
+MUTED = "#8db9cc"
+ACCENT = "#38ccff"
+ACCENT_DARK = "#0a76ad"
+GREEN = "#63f2c0"
+
+
+def have(path: str) -> bool:
+    return Path(path).exists()
+
+
+def is_live() -> bool:
+    return Path("/run/live/medium").exists() or Path("/lib/live/mount/medium").exists()
+
+
+class Welcome:
+    def __init__(self, root: tk.Tk, first_run: bool):
+        self.root = root
+        self.first_run = first_run
+        root.title("Bem-vindo ao AzureOS")
+        root.configure(bg=BG)
+        root.geometry("820x620")
+        root.minsize(760, 560)
+        root.protocol("WM_DELETE_WINDOW", self.close)
+
+        logo_path = Path("/usr/share/icons/Azure/256x256/apps/azureos-logo.png")
+        self.logo = None
+        if logo_path.exists():
+            try:
+                self.logo = tk.PhotoImage(file=str(logo_path))
+                root.iconphoto(True, self.logo)
+            except tk.TclError:
+                self.logo = None
+
+        header = tk.Frame(root, bg=BG2, padx=30, pady=24)
+        header.pack(fill="x")
+        if self.logo:
+            tk.Label(header, image=self.logo, bg=BG2).pack(side="left", padx=(0, 20))
+        titles = tk.Frame(header, bg=BG2)
+        titles.pack(side="left", fill="x", expand=True)
+        tk.Label(titles, text="Bem-vindo ao AzureOS", bg=BG2, fg=INK,
+                 font=("Cantarell", 25, "bold"), anchor="w").pack(fill="x")
+        version = local_version()
+        tk.Label(titles, text=f"Versão {version.get('version', '1.0')} — {version.get('codename', 'Azure Wave')}",
+                 bg=BG2, fg=ACCENT, font=("Cantarell", 11, "bold"), anchor="w").pack(fill="x", pady=(4, 0))
+        tk.Label(titles, text="Leve, azul e pronto para o Windows — até em 256 MB de RAM.",
+                 bg=BG2, fg=MUTED, font=("Cantarell", 10), anchor="w").pack(fill="x", pady=(3, 0))
+
+        body = tk.Frame(root, bg=BG, padx=30, pady=22)
+        body.pack(fill="both", expand=True)
+        body.columnconfigure(0, weight=1)
+        body.columnconfigure(1, weight=1)
+
+        tk.Label(body, text="Comece por aqui", bg=BG, fg=INK,
+                 font=("Cantarell", 14, "bold"), anchor="w").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 12))
+
+        actions = []
+        if is_live():
+            actions.append(("Instalar o AzureOS", "Grave o sistema no disco", "azure-installer",
+                            "/usr/share/icons/Azure/64x64/apps/azure-installer.png"))
+        actions.extend([
+            ("Central de Controle", "Tema, som, animações, sistema", "azure-control-center",
+             "/usr/share/icons/Azure/64x64/apps/azure-control-center.png"),
+            ("Azure Store", "Navegadores, codecs e Wine", "azure-store",
+             "/usr/share/icons/Azure/64x64/apps/azure-store.png"),
+            ("Turbo RAM", "Mais memória livre em um clique", "azure-turbo-gui",
+             "/usr/share/icons/Azure/64x64/apps/azure-turbo.png"),
+        ])
+        if len(actions) == 3:
+            actions.append(("Drivers e atualizações", "Hardware e novas versões", "azure-driver-manager",
+                            "/usr/share/icons/Azure/64x64/apps/azure-driver.png"))
+
+        for index, (title, subtitle, command, icon_path) in enumerate(actions):
+            row, col = divmod(index, 2)
+            tile = self._tile(body, title, subtitle, command, icon_path)
+            tile.grid(row=row + 1, column=col, sticky="nsew", padx=(0 if col == 0 else 7, 7 if col == 0 else 0),
+                      pady=7)
+        body.rowconfigure(1, weight=1)
+        body.rowconfigure(2, weight=1)
+        body.rowconfigure(3, weight=1)
+
+        tips = tk.Frame(body, bg=BG2, padx=14, pady=10, highlightthickness=1,
+                        highlightbackground="#174b69")
+        tips.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(14, 0))
+        tk.Label(tips, text="Atalhos essenciais", bg=BG2, fg=INK,
+                 font=("Cantarell", 10, "bold"), anchor="w").pack(fill="x")
+        tk.Label(tips,
+                 text="Super + Espaço  abrir aplicativos     Super + Enter  terminal     Super + C  Central de Controle\n"
+                      "Super + I  instalador     Super + L  bloquear     Print  captura de tela",
+                 bg=BG2, fg=MUTED, font=("Cantarell", 9), justify="left", anchor="w").pack(fill="x", pady=(4, 0))
+
+        footer = tk.Frame(root, bg=BG, padx=30, pady=16)
+        footer.pack(fill="x")
+        self.show_again = tk.BooleanVar(value=False)
+        tk.Checkbutton(footer, text="Mostrar esta janela na próxima inicialização", variable=self.show_again,
+                       bg=BG, fg=MUTED, activebackground=BG, activeforeground=INK, selectcolor=BG2,
+                       font=("Cantarell", 9), highlightthickness=0, bd=0).pack(side="left")
+        self._button(footer, "Explorar o AzureOS", self.close, primary=True).pack(side="right")
+
+        root.bind("<Escape>", lambda _e: self.close())
+        root.protocol("WM_DELETE_WINDOW", self.close)
+        if first_run:
+            settings = get_settings()
+            settings["welcome_shown"] = True
+            save_settings(settings)
+
+    def _tile(self, parent, title: str, subtitle: str, command: str, icon_path: str) -> tk.Frame:
+        tile = tk.Frame(parent, bg=CARD, padx=14, pady=12, cursor="hand2",
+                        highlightthickness=1, highlightbackground="#174b69")
+        image = None
+        if Path(icon_path).exists():
+            try:
+                image = tk.PhotoImage(file=icon_path)
+                image = image.subsample(1, 1)
+            except tk.TclError:
+                image = None
+        if image is not None:
+            label = tk.Label(tile, image=image, bg=CARD)
+            label.image = image
+            label.pack(side="left", padx=(0, 10))
+        text = tk.Frame(tile, bg=CARD)
+        text.pack(side="left", fill="x", expand=True)
+        title_label = tk.Label(text, text=title, bg=CARD, fg=INK,
+                               font=("Cantarell", 11, "bold"), anchor="w")
+        title_label.pack(fill="x")
+        sub_label = tk.Label(text, text=subtitle, bg=CARD, fg=MUTED,
+                             font=("Cantarell", 9), anchor="w")
+        sub_label.pack(fill="x", pady=(2, 0))
+
+        widgets = [tile, text, title_label, sub_label]
+        for widget in widgets:
+            widget.bind("<Enter>", lambda _e, w=widgets: [item.configure(bg=CARD_HOVER) for item in w])
+            widget.bind("<Leave>", lambda _e, w=widgets: [item.configure(bg=CARD) for item in w])
+            widget.bind("<Button-1>", lambda _e, c=command: self.launch(c))
+            widget.configure(cursor="hand2")
+        return tile
+
+    def _button(self, parent, text: str, command, primary: bool = False):
+        bg = ACCENT_DARK if primary else CARD
+        active = ACCENT if primary else CARD_HOVER
+        return tk.Button(parent, text=text, command=command, bg=bg, fg="#ffffff" if primary else INK,
+                         activebackground=active, activeforeground="#00121f" if primary else "#ffffff",
+                         relief="flat", bd=0, padx=16, pady=8, cursor="hand2",
+                         font=("Cantarell", 10, "bold" if primary else "normal"))
+
+    def launch(self, command: str) -> None:
+        try:
+            subprocess.Popen([command], start_new_session=True)
+        except OSError:
+            messagebox.showerror("AzureOS", f"Não foi possível abrir {command}.")
+        self.close()
+
+    def close(self) -> None:
+        settings = get_settings()
+        settings["welcome_shown"] = not self.show_again.get()
+        save_settings(settings)
+        self.root.destroy()
+
+
+def main() -> int:
+    first_run = "--first-run" in sys.argv[1:]
+    if first_run and get_settings().get("welcome_shown", False):
+        return 0
+    root = tk.Tk()
+    Welcome(root, first_run)
+    root.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

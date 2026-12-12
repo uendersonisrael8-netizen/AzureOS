@@ -1,0 +1,36 @@
+# AzureOS Dock — deep-sea glass with a crystal rim
+# Plank theme format: RGBA values are written as r;;g;;b;;a.
+
+[PlankTheme]
+TopRoundness=12
+BottomRoundness=9
+LineWidth=1
+OuterStrokeColor=148;;238;;255;;150
+FillStartColor=10;;62;;102;;228
+FillEndColor=2;;10;;20;;244
+InnerStrokeColor=255;;255;;255;;60
+
+[PlankDockTheme]
+HorizPadding=10
+TopPadding=9
+BottomPadding=4
+ItemPadding=4
+IndicatorSize=6
+IconShadowSize=1
+UrgentBounceHeight=1.6666666666666667
+LaunchBounceHeight=0.625
+FadeOpacity=0.94
+ClickTime=260
+UrgentBounceTime=600
+LaunchBounceTime=480
+ActiveTime=260
+SlideTime=260
+FadeTime=220
+HideTime=240
+GlowSize=30
+GlowTime=10000
+GlowPulseTime=2000
+UrgentHueShift=150
+ItemMoveTime=380
+CascadeHide=true
+BadgeColor=56;;204;;255;;230
