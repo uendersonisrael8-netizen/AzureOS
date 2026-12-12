@@ -146,11 +146,16 @@ printf '%s\n' \
   'keyboard-configuration keyboard-configuration/modelcode string pc105' \
   'keyboard-configuration keyboard-configuration/variantcode string abnt2' \
   'console-setup console-setup/charmap47 select UTF-8' \
-  'locales locales/default_environment_locale select pt_BR.UTF-8' \
+  'locales locales/default_environment_locale select en_US.UTF-8' \
+  'locales locales/locales_to_be_generated multiselect en_US.UTF-8 UTF-8, pt_BR.UTF-8 UTF-8' \
   'tzdata tzdata/Areas select America' \
   'tzdata tzdata/Zones/America select Sao_Paulo' \
   | chroot "$ROOTFS" debconf-set-selections
+printf 'en_US.UTF-8 UTF-8\npt_BR.UTF-8 UTF-8\n' > "$ROOTFS/etc/locale.gen"
 chroot_run apt-get update -o Acquire::Retries=3
+chroot_run apt-get install -y --no-install-recommends locales
+chroot_run locale-gen pt_BR.UTF-8 en_US.UTF-8
+chroot_run update-locale LANG=pt_BR.UTF-8 LC_ALL=pt_BR.UTF-8
 
 read_list() {
   sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$1"
