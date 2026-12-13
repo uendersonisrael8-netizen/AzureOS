@@ -53,10 +53,10 @@ jobs:
           sudo apt-get clean
           df -h /
 
-      - name: Install qemu
+      - name: Install qemu bare minimum
         run: |
-          sudo apt-get update -o Acquire::Retries=3 2>&1 | tail -3
-          sudo apt-get install -y --no-install-recommends qemu-system-x86_64 2>&1 | tail -5
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y qemu-system-x86_64 2>&1
 
       - name: Compilar o ISO (amd64)
         env:
@@ -89,51 +89,32 @@ jobs:
 
       - name: Testar boot via QEMU (amd64)
         run: |
-          # Boot da ISO via QEMU com saída serial e timeout de 3 minutos
-          # O boot do initramfs em hardware antigo costuma levar 2-3 minutos
           set -e
           qemu-system-x86_64 -m 1024 -cdrom AzureOS-64bit.iso -serial stdio -no-reboot -boot order=a &
           QEMU_PID=$!
-          # Esperar o boot inicializar (até 3 minutos)
           TIMEOUT=180
           INTERVAL=5
           elapsed=0
           boot_failed=0
           while [ $elapsed -lt $TIMEOUT ]; do
             if kill -0 $QEMU_PID 2>/dev/null; then
-              # QEMU ainda rodando - verificar log a cada intervalo
               sleep $INTERVAL
               elapsed=$((elapsed + INTERVAL))
               if [ -f /tmp/azureos-boot-log.txt ] && [ $elapsed -ge 20 ]; then
-                # Patterns que indicam falha de boot no initramfs
                 if grep -qi "BOOT FAILED\|Unable to find a medium\|No such device\|dropping to initramfs" /tmp/azureos-boot-log.txt; then
                   boot_failed=1
                   break
                 fi
               fi
             else
-              # QEMU terminou - log completo foi gerado
               break
             fi
           done
-          # Se QEMU ainda rodando após timeout, matar
           kill $QEMU_PID 2>/dev/null || true
           wait $QEMU_PID 2>/dev/null || true
-          # Analisar resultados
           if [ "$boot_failed" -eq 1 ]; then
-            echo "ERRO: Boot falhou - detectado erro de initramfs/mídia no log serial"
-            if [ -f /tmp/azureos-boot-log.txt ]; then
-              cat /tmp/azureos-boot-log.txt
-            fi
+            echo "ERRO: Boot falhou"
             exit 1
-          fi
-          # Se o QEMU terminou sem patterns de erro conhecidos, considerar sucesso
-          if [ -f /tmp/azureos-boot-log.txt ]; then
-            if grep -qi "AzureOS\|loading kernel\|initramfs\|Welcome to" /tmp/azureos-boot-log.txt; then
-              echo "SUCESSO: Boot inicial detectado no log serial"
-            else
-              echo "Boot completou sem patterns reconhecidos (provavelmente texto visível do kernel)"
-            fi
           fi
           set +e
 
@@ -157,7 +138,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.meta64.outputs.tag }}
         run: |
-          # Cria a release apenas se não existir; se já existir, apenas edita a tag
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "AzureOS ${TAG#v}" --generate-notes
           else
@@ -204,10 +184,10 @@ jobs:
           sudo apt-get clean
           df -h /
 
-      - name: Install qemu
+      - name: Install qemu bare minimum
         run: |
-          sudo apt-get update -o Acquire::Retries=3 2>&1 | tail -3
-          sudo apt-get install -y --no-install-recommends qemu-system-i386 2>&1 | tail -5
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y qemu-system-i386 2>&1
 
       - name: Compilar o ISO (i386)
         env:
@@ -240,51 +220,32 @@ jobs:
 
       - name: Testar boot via QEMU (i386)
         run: |
-          # Boot da ISO via QEMU com saída serial e timeout de 3 minutos
-          # O boot do initramfs em hardware antigo costuma levar 2-3 minutos
           set -e
           qemu-system-i386 -m 1024 -cdrom AzureOS-32bit.iso -serial stdio -no-reboot -boot order=a &
           QEMU_PID=$!
-          # Esperar o boot inicializar (até 3 minutos)
           TIMEOUT=180
           INTERVAL=5
           elapsed=0
           boot_failed=0
           while [ $elapsed -lt $TIMEOUT ]; do
             if kill -0 $QEMU_PID 2>/dev/null; then
-              # QEMU ainda rodando - verificar log a cada intervalo
               sleep $INTERVAL
               elapsed=$((elapsed + INTERVAL))
               if [ -f /tmp/azureos-boot-log.txt ] && [ $elapsed -ge 20 ]; then
-                # Patterns que indicam falha de boot no initramfs
                 if grep -qi "BOOT FAILED\|Unable to find a medium\|No such device\|dropping to initramfs" /tmp/azureos-boot-log.txt; then
                   boot_failed=1
                   break
                 fi
               fi
             else
-              # QEMU terminou - log completo foi gerado
               break
             fi
           done
-          # Se QEMU ainda rodando após timeout, matar
           kill $QEMU_PID 2>/dev/null || true
           wait $QEMU_PID 2>/dev/null || true
-          # Analisar resultados
           if [ "$boot_failed" -eq 1 ]; then
-            echo "ERRO: Boot falhou - detectado erro de initramfs/mídia no log serial"
-            if [ -f /tmp/azureos-boot-log.txt ]; then
-              cat /tmp/azureos-boot-log.txt
-            fi
+            echo "ERRO: Boot falhou"
             exit 1
-          fi
-          # Se o QEMU terminou sem patterns de erro conhecidos, considerar sucesso
-          if [ -f /tmp/azureos-boot-log.txt ]; then
-            if grep -qi "AzureOS\|loading kernel\|initramfs\|Welcome to" /tmp/azureos-boot-log.txt; then
-              echo "SUCESSO: Boot inicial detectado no log serial"
-            else
-              echo "Boot completou sem patterns reconhecidos (provavelmente texto visível do kernel)"
-            fi
           fi
           set +e
 
@@ -308,7 +269,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.meta32.outputs.tag }}
         run: |
-          # Cria a release apenas se não existir; se já existir, apenas edita a tag
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "AzureOS ${TAG#v}" --generate-notes
           else
