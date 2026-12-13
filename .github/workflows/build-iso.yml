@@ -53,10 +53,11 @@ jobs:
           sudo apt-get clean
           df -h /
 
-      - name: Install qemu bare minimum
+      - name: Install qemu via snap
         run: |
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y qemu-system-x86_64 2>&1
+          if ! command -v qemu-system-x86_64 >/dev/null 2>&1; then
+            sudo snap install qemu --edge --classic 2>&1 || sudo apt-get install -y --no-install-recommends qemu-system-x86_64 2>&1
+          fi
 
       - name: Compilar o ISO (amd64)
         env:
@@ -184,10 +185,11 @@ jobs:
           sudo apt-get clean
           df -h /
 
-      - name: Install qemu bare minimum
+      - name: Install qemu via snap or apt
         run: |
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y qemu-system-i386 2>&1
+          if ! command -v qemu-system-i386 >/dev/null 2>&1; then
+            sudo snap install qemu --edge --classic 2>&1 || sudo apt-get install -y --no-install-recommends qemu-system-i386 2>&1
+          fi
 
       - name: Compilar o ISO (i386)
         env:
