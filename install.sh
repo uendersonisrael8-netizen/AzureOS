@@ -90,9 +90,26 @@ while IFS= read -r line; do
   [ -n "$line" ] && BASE_PACKAGES+=("$line")
 done < "$ROOT/config/packages-base.list"
 
+# Architecture-specific substitutions (i386 vs amd64).
+ARCH_PACKAGES=()
+for pkg in "${BASE_PACKAGES[@]}"; do
+  case "$(dpkg --print-architecture)" in
+    i386)
+      case "$pkg" in
+        wine64) continue ;;
+        wine32:i386) ARCH_PACKAGES+=("wine32") ;;
+        grub-efi-amd64-bin) ARCH_PACKAGES+=("grub-efi-ia32-bin") ;;
+        amd64-microcode) continue ;;
+        *) ARCH_PACKAGES+=("$pkg") ;;
+      esac
+      ;;
+    *) ARCH_PACKAGES+=("$pkg") ;;
+  esac
+done
+
 AVAILABLE=()
 MISSING=()
-for package in "${BASE_PACKAGES[@]}"; do
+for package in "${ARCH_PACKAGES[@]}"; do
   if apt-cache show "$package" >/dev/null 2>&1; then
     AVAILABLE+=("$package")
   else

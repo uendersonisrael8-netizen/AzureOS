@@ -211,15 +211,47 @@ read_list() {
 mapfile -t BASE_PACKAGES < <(read_list "$ROOT/config/packages-base.list")
 mapfile -t LIVE_PACKAGES < <(read_list "$ROOT/config/packages-live.list")
 
+# Architecture-specific package substitutions (i386 vs amd64).
+# On i386: wine64 doesn't exist; wine32:i386 becomes wine32; grub-efi-amd64-bin
+# becomes grub-efi-ia32-bin; amd64-microcode is unavailable.
+ARCH_PACKAGES=()
+for pkg in "${BASE_PACKAGES[@]}" "${LIVE_PACKAGES[@]}" "$KERNEL_PKG" initramfs-tools systemd-sysv; do
+  case "$DEB_ARCH" in
+    i386)
+      case "$pkg" in
+        wine64) continue ;;
+        wine32:i386) ARCH_PACKAGES+=("wine32") ;;
+        grub-efi-amd64-bin) ARCH_PACKAGES+=("grub-efi-ia32-bin") ;;
+        amd64-microcode) continue ;;
+        *) ARCH_PACKAGES+=("$pkg") ;;
+      esac
+      ;;
+    *) ARCH_PACKAGES+=("$pkg") ;;
+  esac
+done
+
+# Filter out any remaining packages unavailable for this architecture.
+AVAILABLE_PACKAGES=()
+UNAVAILABLE_PACKAGES=()
+for pkg in "${ARCH_PACKAGES[@]}"; do
+  if chroot_run apt-cache show "$pkg" >/dev/null 2>&1; then
+    AVAILABLE_PACKAGES+=("$pkg")
+  else
+    UNAVAILABLE_PACKAGES+=("$pkg")
+  fi
+done
+if [ "${#UNAVAILABLE_PACKAGES[@]}" -gt 0 ]; then
+  note "pacotes indisponíveis para ${DEB_ARCH} (ignorados): ${UNAVAILABLE_PACKAGES[*]}"
+fi
+
 log "Instalando o conjunto de pacotes do AzureOS (kernel otimizado: $KERNEL_PKG)"
-note "${#BASE_PACKAGES[@]} pacotes base + ${#LIVE_PACKAGES[@]} pacotes live"
+note "${#AVAILABLE_PACKAGES[@]} pacotes disponíveis"
 chroot_run apt-get install -y \
   --no-install-recommends \
   -o Acquire::Retries=3 \
   -o Dpkg::Options::=--force-confdef \
   -o Dpkg::Options::=--force-confold \
-  "${BASE_PACKAGES[@]}" "${LIVE_PACKAGES[@]}" \
-  "$KERNEL_PKG" initramfs-tools systemd-sysv
+  "${AVAILABLE_PACKAGES[@]}"
 chroot_run apt-get clean
 
 log "Copiando o AzureOS para dentro do sistema"
