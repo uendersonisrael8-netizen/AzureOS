@@ -345,7 +345,7 @@ chroot_run apt-get clean
 # ============================================================
 # INÍCIO: CORREÇÃO DO INITRAMFS PARA BLKID/VÁZIO
 # ============================================================
-log "Configurando initramfs para módulos de storage e blkid"
+log "Configurando initramfs para módulos de storage e blkid garantidos"
 
 # MODULES=most garante que os módulos de armazenamento/USB/firmware sejam
 # incluídos no initramfs, evitando o erro "Unable to find a medium containing
@@ -390,7 +390,7 @@ if [ -n "$KERNEL_VER" ]; then
   echo "MODDIR=$ROOTFS/lib/modules/$KERNEL_VER" >> "$ROOTFS/etc/initramfs-tools/initramfs.conf"
 fi
 
-log "Verificando existência de arquivos .ko do kernel no chroot"
+log "Verificando existência de arquivos .ko do kernel no chroot - etapa CRUCIAL"
 # Verifica se a pasta do kernel com .ko existe - isso é CRUCIAL para o
 # update-initramfs conseguir gerar um initrd.img funcional
 if [ -n "$KERNEL_VER" ] && [ -d "$ROOTFS/lib/modules/$KERNEL_VER" ]; then
@@ -398,10 +398,17 @@ if [ -n "$KERNEL_VER" ] && [ -d "$ROOTFS/lib/modules/$KERNEL_VER" ]; then
   note "Encontrados $KO_COUNT arquivos .ko na pasta do kernel $KERNEL_VER"
   # Se não existir nenhum .ko, tenta gerar os módulos do kernel no chroot
   if [ "$KO_COUNT" -eq 0 ]; then
-    note "Aviso: Nenhum .ko encontrado, tentando gerar módulos do kernel..."
+    note "Nenhum .ko encontrado - executando depmod -a no chroot"
     chroot_run depmod -a "$KERNEL_VER" 2>/dev/null || true
     KO_COUNT=$(chroot_run find "$ROOTFS/lib/modules/$KERNEL_VER/kernel/drivers" -name '*.ko' 2>/dev/null | wc -l)
-    note "Após depmod: encontrados $KO_COUNT arquivos .ko"
+    note "Após depmod: $KO_COUNT arquivos .ko encontrados"
+    # Se ainda assim não houver .ko, tentar regenerar os módulos do kernel
+    if [ "$KO_COUNT" -eq 0 ]; then
+      note "Ainda sem .ko - tentando mknod/Modules.scripts para kernel $KERNEL_VER"
+      chroot_run find /lib/modules/$KERNEL_VER -name 'build' -exec chroot_run make M=/lib/modules/$KERNEL_VER modules 2>/dev/null || note "make modules também falhou"
+      KO_COUNT=$(chroot_run find "$ROOTFS/lib/modules/$KERNEL_VER/kernel/drivers" -name '*.ko' 2>/dev/null | wc -l)
+      note "Após make modules: $KO_COUNT arquivos .ko encontrados"
+    fi
   fi
 else
   note "Aviso: Pasta do kernel $KERNEL_VER não encontrada no chroot"
@@ -560,13 +567,6 @@ LABEL poweroff
 EOF
 
 # Copy ISOLINUX binaries
-# Copy ISOLINUX binaries for legacy BIOS boot (try multiple paths).
-# On Ubuntu/Debian, syslinux files may live under /usr/lib/ISOLINUX/ or
-# /usr/lib/syslinux/bios/ depending on the package version.
-# ldlinux.c32 é OBRIGATÓRIO para o ISOLINUX bootar; sem ele dá
-# "ISOLINUX: Failed to load ldlinux.c32".
-# Em Ubuntu/Debian, os arquivos podem estar em /usr/lib/ISOLINUX/,
-# /usr/lib/syslinux/bios/ ou /usr/lib/syslinux/modules/bios/.
 SYSLINUX_DIRS=(
   /usr/lib/ISOLINUX
   /usr/lib/syslinux/bios
@@ -620,7 +620,6 @@ else
 fi
 
 log "Gerando o ISO (UEFI + BIOS Legacy via ISOLINUX se disponível)"
-# Use xorriso directly for full control over hybrid MBR + EFI
 XORRISO_ARGS=(
   -o "$OUTPUT"
   -iso-level 3
