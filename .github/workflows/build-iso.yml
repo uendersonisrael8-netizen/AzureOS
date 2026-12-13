@@ -61,7 +61,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             debootstrap squashfs-tools xorriso mtools dosfstools \
             grub-common grub2-common grub-pc-bin grub-efi-amd64-bin \
-            isolinux syslinux-common syslinux-efi \
+            isolinux syslinux-common syslinux-efi syslinux-utils \
             imagemagick \
             zstd xz-utils curl ca-certificates
 
@@ -150,7 +150,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             debootstrap squashfs-tools xorriso mtools dosfstools \
             grub-common grub2-common grub-pc-bin grub-efi-amd64-bin \
-            isolinux syslinux-common syslinux-efi \
+            isolinux syslinux-common syslinux-efi syslinux-utils \
             imagemagick \
             qemu-user-static \
             zstd xz-utils curl ca-certificates

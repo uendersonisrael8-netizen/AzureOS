@@ -72,7 +72,7 @@ log "Verificando as ferramentas do host"
 HOST_DEPS=(
   debootstrap squashfs-tools xorriso mtools dosfstools
   grub-common grub2-common grub-pc-bin grub-efi-amd64-bin
-  isolinux syslinux-common syslinux-efi
+  isolinux syslinux-common syslinux-efi syslinux-utils
   imagemagick
   zstd xz-utils curl ca-certificates
 )
