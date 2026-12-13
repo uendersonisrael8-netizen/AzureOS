@@ -375,10 +375,13 @@ COMPRESS=xz
 EOF
 fi
 
-# Adiciona dinamicamente módulos de USB/armazenamento que existam no kernel
-# instalado. Módulos built-in ou inexistentes são ignorados para que o
-# update-initramfs nunca falhe por causa deles.
-MODULES_LIST="usbcore usb-common usb-storage uas ehci-core ehci-hcd ehci-pci ohci-hcd ohci-pci uhci-hcd xhci-hcd xhci-pci isofs squashfs overlay aufs ahci libahci ata_piix ata_generic sd_mod sr_mod"
+# Adiciona dinamicamente módulos de USB/armazenamento/ISO que existam no kernel
+# instalado, validados com modinfo. Módulos built-in ou inexistentes são
+# ignorados para que o update-initramfs nunca falhe por causa deles.
+# Esta lista cobre: USB storage (usb-storage, uas, ehci/ohci/uhci/xhci),
+# sistemas de arquivos (isofs, iso9660, squashfs, overlay, vfat, fat),
+# NLS (nls_cp437, nls_ascii, nls_utf8) e SATA/ATA (ahci, libahci, ata_piix, sd_mod).
+MODULES_LIST="usbcore usb-common usb-storage uas ehci-hcd ehci-pci uhci-hcd ohci-hcd ohci-pci xhci-hcd xhci-pci isofs iso9660 squashfs overlay vfat fat nls_cp437 nls_ascii nls_utf8 ahci libahci ata_piix sd_mod"
 MODULES_CONF="$ROOTFS/etc/initramfs-tools/modules"
 : > "$MODULES_CONF"
 for mod in $MODULES_LIST; do
@@ -392,7 +395,7 @@ for mod in $MODULES_LIST; do
     echo "$mod" >> "$MODULES_CONF"
   fi
 done
-chroot_run update-initramfs -c -k all >/dev/null 2>&1 || chroot_run update-initramfs -u -k all
+chroot_run update-initramfs -c -k all
 
 log "Desmontando o sistema e preparando a imagem"
 unmount_all
@@ -432,9 +435,9 @@ fi
 # o sistema ao vivo. Sem ele, o initramfs não encontra a mídia.
 mkdir -p "$ISODIR/.disk"
 cat > "$ISODIR/.disk/info" <<'EOF'
-AzureOS 1.1.2 "Atom Optimized" - Live i386/amd64
+AzureOS 1.1.3 "Atom Optimized" - Live i386/amd64
 EOF
-echo "AzureOS 1.1.2 Atom Optimized" > "$ISODIR/.disk/cd_type"
+echo "AzureOS 1.1.3 Atom Optimized" > "$ISODIR/.disk/cd_type"
 echo "full_cd/single" > "$ISODIR/.disk/type"
 echo "AzureOS" > "$ISODIR/.disk/locale"
 

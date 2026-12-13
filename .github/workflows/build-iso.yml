@@ -79,6 +79,15 @@ jobs:
           ls -lh AzureOS-64bit.iso AzureOS-64bit.iso.sha256
           df -h /
 
+      - name: Validar initrd e ISO (amd64)
+        run: |
+          sudo apt-get install -y --no-install-recommends initramfs-tools-core xorriso
+          mkdir -p /tmp/azureos-initrd
+          xorriso -osirrox on -indev AzureOS-64bit.iso -extract /live/initrd.img /tmp/azureos-initrd/initrd.img
+          lsinitramfs /tmp/azureos-initrd/initrd.img | grep -E '/scripts/live|usb-storage|squashfs' || { echo "ERRO: initramfs não contém módulos esperados"; exit 1; }
+          xorriso -l -indev AzureOS-64bit.iso | grep -E '/live/vmlinuz|/live/initrd.img|/live/filesystem.squashfs|/\.disk/' || { echo "ERRO: ISO não contém arquivos esperados"; exit 1; }
+          echo "Validação OK: initramfs e ISO estruturados corretamente"
+
       - name: Identificar a tag de publicação (amd64)
         id: meta64
         shell: bash
@@ -168,6 +177,15 @@ jobs:
           cat AzureOS-32bit.iso.build-info.txt
           ls -lh AzureOS-32bit.iso AzureOS-32bit.iso.sha256
           df -h /
+
+      - name: Validar initrd e ISO (i386)
+        run: |
+          sudo apt-get install -y --no-install-recommends initramfs-tools-core xorriso
+          mkdir -p /tmp/azureos-initrd
+          xorriso -osirrox on -indev AzureOS-32bit.iso -extract /live/initrd.img /tmp/azureos-initrd/initrd.img
+          lsinitramfs /tmp/azureos-initrd/initrd.img | grep -E '/scripts/live|usb-storage|squashfs' || { echo "ERRO: initramfs não contém módulos esperados"; exit 1; }
+          xorriso -l -indev AzureOS-32bit.iso | grep -E '/live/vmlinuz|/live/initrd.img|/live/filesystem.squashfs|/\.disk/' || { echo "ERRO: ISO não contém arquivos esperados"; exit 1; }
+          echo "Validação OK: initramfs e ISO estruturados corretamente"
 
       - name: Identificar a tag de publicação (i386)
         id: meta32
