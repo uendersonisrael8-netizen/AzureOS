@@ -14,6 +14,12 @@ start_if_missing() {
 start_if_missing picom /usr/local/bin/azure-picom-start
 start_if_missing tint2 tint2 -c "$HOME/.config/tint2/tint2rc"
 start_if_missing plank plank
+# Configure Plank: Intellihide, bounce animation, zoom effect
+dconf write /net/launchpad/plank/docks/dock1/hide-mode \"'intelligent'\" 2>/dev/null || true
+dconf write /net/launchpad/plank/docks/dock1/zoom-enabled \"true\" 2>/dev/null || true
+dconf write /net/launchpad/plank/docks/dock1/zoom-percent \"150\" 2>/dev/null || true
+dconf write /net/launchpad/plank/docks/dock1/icon-size \"32\" 2>/dev/null || true
+dconf write /net/launchpad/plank/docks/dock1/alignment \"'center'\" 2>/dev/null || true
 start_if_missing dunst dunst
 
 # Network applet (only if NetworkManager is running)

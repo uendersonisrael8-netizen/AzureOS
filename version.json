@@ -1,6 +1,6 @@
 {
-  "version": "1.1.8",
-  "codename": "Atom Optimized",
+  "version": "1.2.2",
+  "codename": "Frutiger Aero",
   "release_date": "2026-12-13",
   "channel": "stable",
   "repo": "uendersonisrael8-netizen/AzureOS",
@@ -20,7 +20,7 @@
     "earlyoom agressivo: mata processos em 2% RAM livre, protege sessão desktop.",
     "Serviços pesados desabilitados por padrão: Bluetooth, CUPS, Avahi, Plymouth, NetworkManager (on-demand).",
     "Firefox ESR removido (muito pesado); Netsurf-GTK incluído (~30 MB RAM). GVFS/udisks2 removidos.",
-    "Kernel otimizado: linux-image-cloud-amd64 (64-bit) e linux-image-686-pae (32-bit).",
+    "Kernel otimizado: linux-image-amd64 (64-bit) e linux-image-686-pae (32-bit) — kernel completo com drivers USB/SATA nativos.",
     "sysctl hardening: vm.min_free_kbytes=16M, oom_kill_allocating_task=1.",
     "Openbox autostart condicional: nm-applet, pasystray, blueman só iniciam se serviços ativos.",
     "Correção crítica: initramfs com MODULES=most e módulos USB/armazenamento/ISO validados via modinfo (usb-storage, uas, ehci-hcd, ehci-pci, uhci-hcd, ohci-hcd, ohci-pci, xhci-hcd, xhci-pci, isofs, iso9660, squashfs, overlay, vfat, fat, nls_cp437, nls_ascii, nls_utf8, ahci, libahci, ata_piix, sd_mod) para eliminar o erro 'Unable to find a medium containing a live file system'.",
@@ -33,6 +33,10 @@
     "Correção v1.1.4: módulo sr_mod adicionado ao initramfs para suporte a boot de CD/DVD/ISO via sr drivers, eliminando falhas em mídia óptica legacy.",
     "Correção v1.1.5: módulos críticos de armazenamento forçadamente adicionados ao /etc/initramfs-tools/modules (usbcore, usb-common, usb-storage, sr_mod etc.) e MODDIR definido para kernel version, garantindo que blkid encontre dispositivos em initramfs mesmo quando modinfo falha dentro do chroot.",
     "Correção v1.1.7: passo de teste automático QEMU adicionado ao workflow - boot simulado de pendrive USB 2.0 em BIOS Legacy/MBR com captura de log serial - ISO só é publicada se o boot inicializar sem erros 'BOOT FAILED' ou 'Unable to find a medium containing a live file system'.",
-    "Correção v1.1.8: QEMU instalado no workflow via apt-get install qemu; causa raiz do initramfs blkid vazio corrigida com módulos críticos forçadamente adicionados e MODDIR definido; boot testado e validado no QEMU antes de publicar."
+    "Correção v1.1.8: QEMU instalado no workflow via apt-get install qemu; causa raiz do initramfs blkid vazio corrigida com módulos críticos forçadamente adicionados e MODDIR definido; boot testado e validado no QEMU antes de publicar.",
+    "v1.2.2 - Botões minimalistas estilo macOS: círculos nítidos vermelho (#FF5F56), amarelo (#FFBD2E) e verde (#27C93F) no tema Openbox, com .xbm redesenhados e buttonLayout CLM para alinhamento macOS.",
+    "v1.2.2 - Dock Plank estilo macOS: Intellihide (hide-mode=intelligent) para dock descer automaticamente ao abrir apps e subir ao encostar mouse, bounce animation (LaunchBounceHeight=0.625) ao clicar para abrir apps, zoom-enabled=150% com ícones de 32px, alinhado ao centro.",
+    "v1.2.2 - Ícones corrigidos: librsvg2-common e papirus-icon-theme instalados + gtk-update-icon-cache para Papirus (Light/Dark) eliminando quadrados brancos na dock.",
+    "v1.2.2 - Instalador gráfico Python+GTK3 com visual Frutiger Aero: CSS glass/blur azul translúcido, bordas arredondadas 14px, cabe 1024x600, seleção visual de disco (lsblk), criação usuário/senha, barra de progresso animada com log, instalação GRUB MBR via pkexec helper."
   ]
 }

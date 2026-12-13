@@ -308,6 +308,9 @@ log "esqueleto de configuração instalado em /etc/skel e /etc/azureos/skel"
 section "Caches e integração"
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -f -t /usr/share/icons/Azure >/dev/null 2>&1 || true
+  gtk-update-icon-cache -f -t /usr/share/icons/Papirus >/dev/null 2>&1 || true
+  gtk-update-icon-cache -f -t /usr/share/icons/Papirus-Dark >/dev/null 2>&1 || true
+  gtk-update-icon-cache -f -t /usr/share/icons/Papirus-Light >/dev/null 2>&1 || true
 fi
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database /usr/share/applications >/dev/null 2>&1 || true

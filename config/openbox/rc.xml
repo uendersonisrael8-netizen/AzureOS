@@ -24,7 +24,7 @@
 
   <theme>
     <name>Azure</name>
-    <titleLayout>CIML</titleLayout>
+    <titleLayout>CLM</titleLayout>
     <keepBorder>yes</keepBorder>
     <animateIconify>yes</animateIconify>
     <font place="ActiveWindow">

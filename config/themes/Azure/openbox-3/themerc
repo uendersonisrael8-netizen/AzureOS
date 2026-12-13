@@ -1,4 +1,4 @@
-# AzureOS Glass — default deep-blue glass
+# AzureOS Glass — macOS style theme
 padding.width: 6
 padding.height: 5
 border.width: 1
@@ -24,10 +24,23 @@ osd.border.color: #3CC7F4
 
 window.active.label.text.color: #F2FDFF
 window.inactive.label.text.color: #7FA4BA
-window.active.button.unpressed.image.color: #DDFBFF
-window.active.button.pressed.image.color: #9CEBFF
-window.active.button.hover.image.color: #FFFFFF
-window.active.button.disabled.image.color: #4E7B95
+
+# MacOS style titlebar buttons
+window.active.button.close.unpressed.image.color: #FF5F56
+window.active.button.close.pressed.image.color: #FF2E57
+window.active.button.close.hover.image.color: #FF5F56
+window.active.button.close.disabled.image.color: #FF5F56
+
+window.active.button.maximize.unpressed.image.color: #27C93F
+window.active.button.maximize.pressed.image.color: #3CE04F
+window.active.button.maximize.hover.image.color: #27C93F
+window.active.button.maximize.disabled.image.color: #27C93F
+
+window.active.button.minimize.unpressed.image.color: #FFBD2E
+window.active.button.minimize.pressed.image.color: #FFDE4E
+window.active.button.minimize.hover.image.color: #FFBD2E
+window.active.button.minimize.disabled.image.color: #FFBD2E
+
 window.inactive.button.unpressed.image.color: #6F96AC
 window.inactive.button.pressed.image.color: #9AC4D8
 window.inactive.button.hover.image.color: #B8DCEA

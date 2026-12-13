@@ -1,189 +1,273 @@
-/* AzureOS application layer — layout polish on top of the Azure GTK theme. */
+/* AzureOS Frutiger Aero — glassy, translucent, blue aesthetic for 1024x600 screens */
 
-.app-header {
-  padding: 14px 18px;
-  background-image: linear-gradient(to bottom, rgba(95, 214, 255, 0.14), rgba(4, 18, 33, 0.0));
-  border-bottom: 1px solid rgba(110, 226, 255, 0.18);
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");
+
+/* --- Base Frutiger Aero colors --- */
+:root {
+  --aero-glass-bg: rgba(10, 30, 55, 0.72);
+  --aero-glass-border: rgba(110, 226, 255, 0.28);
+  --aero-glass-highlight: rgba(130, 238, 255, 0.45);
+  --aero-accent: #38ccff;
+  --aero-accent-hover: #55dcff;
+  --aero-accent-press: #0a7db8;
+  --aero-text-primary: #f2fdff;
+  --aero-text-secondary: #bcefff;
+  --aero-text-muted: #8db9cc;
+  --aero-success: #63f2c0;
+  --aero-warning: #ffbd2e;
+  --aero-error: #ff5f56;
+  --aero-shadow: rgba(0, 8, 20, 0.55);
+}
+
+/* --- Window & Header --- */
+.app-header,
+headerbar {
+  padding: 12px 16px;
+  background-image: linear-gradient(180deg, rgba(56, 204, 255, 0.18), rgba(4, 18, 33, 0.0));
+  border-bottom: 1px solid var(--aero-glass-border);
+  border-radius: 0 0 16px 16px;
+  box-shadow: 0 2px 8px var(--aero-shadow);
 }
 
 .app-title {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
-  color: #f2fdff;
+  color: var(--aero-text-primary);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 .app-subtitle {
-  font-size: 10px;
-  color: #8db9cc;
+  font-size: 9px;
+  color: var(--aero-text-muted);
 }
 
-.hero-card {
-  padding: 20px;
-  border-radius: 20px;
-  background-image: linear-gradient(130deg, rgba(47, 185, 232, 0.30), rgba(4, 24, 44, 0.86));
-  border: 1px solid rgba(130, 238, 255, 0.45);
+/* --- Glass Card Effect --- */
+.card,
+.pkg-card,
+.driver-card,
+.disk-card,
+.theme-card,
+.switch-row,
+.quick-tile,
+.wizard-page,
+.warning-card {
+  background-color: var(--aero-glass-bg);
+  border: 1px solid var(--aero-glass-border);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.05),
+    0 2px 10px var(--aero-shadow);
+  backdrop-filter: blur(8px);
+  transition: all 0.18s ease;
+}
+
+.card:hover,
+.pkg-card:hover,
+.driver-card:hover,
+.theme-card:hover,
+.quick-tile:hover,
+.switch-row:hover {
+  border-color: var(--aero-glass-highlight);
+  background-color: rgba(10, 30, 55, 0.82);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.08),
+    0 4px 16px var(--aero-shadow);
+}
+
+/* --- Hero Card --- */
+.hero {
+  padding: 18px;
+  border-radius: 18px;
+  background-image: linear-gradient(135deg, rgba(56, 204, 255, 0.28), rgba(4, 18, 33, 0.85));
+  border: 1px solid var(--aero-glass-highlight);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.1),
+    0 4px 16px var(--aero-shadow);
+}
+
+/* --- Buttons --- */
+button {
+  border-radius: 10px;
+  font-weight: 700;
+  transition: all 0.12s ease;
+}
+
+button.suggested-action,
+.big-action {
+  background-image: linear-gradient(180deg, var(--aero-accent), var(--aero-accent-press));
+  border: 1px solid var(--aero-accent-hover);
+  color: #001a2e;
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.25),
+    0 2px 8px rgba(56, 204, 255, 0.35);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+button.suggested-action:hover,
+.big-action:hover {
+  background-image: linear-gradient(180deg, var(--aero-accent-hover), var(--aero-accent));
+  border-color: var(--aero-accent-hover);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.3),
+    0 4px 14px rgba(56, 204, 255, 0.45);
+}
+
+button.suggested-action:active,
+.big-action:active {
+  background-image: linear-gradient(180deg, var(--aero-accent-press), var(--aero-accent-press));
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.2),
+    0 1px 3px var(--aero-shadow);
+}
+
+button.flat.accent {
+  background: transparent;
+  color: var(--aero-accent);
+  border: 1px solid transparent;
+}
+
+button.flat.accent:hover {
+  background-color: rgba(56, 204, 255, 0.12);
+  border-color: var(--aero-glass-highlight);
+}
+
+button.flat.accent:active {
+  background-color: rgba(56, 204, 255, 0.2);
+}
+
+button:disabled {
+  opacity: 0.45;
+}
+
+/* --- Form Elements --- */
+.entry,
+.textview,
+.spinbutton,
+.combobox {
+  border-radius: 10px;
+  border: 1px solid var(--aero-glass-border);
+  background-color: rgba(4, 18, 33, 0.65);
+  color: var(--aero-text-primary);
+  caret-color: var(--aero-accent);
+  padding: 8px 12px;
+  transition: all 0.12s ease;
+}
+
+.entry:focus,
+.textview:focus,
+.spinbutton:focus,
+.combobox:focus {
+  border-color: var(--aero-accent);
+  box-shadow:
+    0 0 0 2px rgba(56, 204, 255, 0.18),
+    inset 0 1px 3px rgba(0, 0, 0, 0.3);
+  background-color: rgba(4, 18, 33, 0.85);
+}
+
+.entry:placeholder {
+  color: var(--aero-text-muted);
+  opacity: 0.6;
+}
+
+/* --- Progress Bar --- */
+progressbar {
+  border-radius: 8px;
+  border: none;
+  background-color: rgba(4, 18, 33, 0.55);
+  height: 14px;
+}
+
+progressbar progress {
+  border-radius: 8px;
+  background-image: linear-gradient(90deg, var(--aero-accent), var(--aero-accent-hover));
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.25);
+}
+
+progressbar:indeterminate progress {
+  animation: aero-progress 1.5s ease-in-out infinite;
+}
+
+@keyframes aero-progress {
+  0% { margin-left: -100%; width: 50%; }
+  100% { margin-left: 200%; width: 50%; }
+}
+
+/* --- Labels --- */
+.section-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--aero-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .form-label {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--aero-text-muted);
+}
+
+.hero-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--aero-text-primary);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.hero-subtitle {
   font-size: 10px;
-  font-weight: 700;
-  color: #9fc9da;
-}
-
-.row-title {
-  font-weight: 700;
-  color: #eafbff;
-}
-
-.switch-row {
-  padding: 11px 13px;
-  border-radius: 12px;
-  background-color: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(110, 226, 255, 0.14);
-}
-
-.switch-row:hover {
-  background-color: rgba(99, 222, 255, 0.08);
-  border-color: rgba(130, 238, 255, 0.32);
-}
-
-.theme-card {
-  padding: 8px;
-  border-radius: 14px;
-  background-color: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(110, 226, 255, 0.18);
-}
-
-.theme-card:hover {
-  border-color: rgba(130, 238, 255, 0.6);
-  background-color: rgba(99, 222, 255, 0.08);
-}
-
-.theme-selected {
-  outline: 2px solid rgba(130, 238, 255, 0.9);
-  background-image: linear-gradient(135deg, rgba(65, 194, 240, 0.30), rgba(4, 24, 44, 0.75));
-}
-
-.theme-title {
-  font-weight: 800;
-  color: #eafbff;
-}
-
-.stat-label {
-  font-size: 9px;
-  font-weight: 700;
-  color: #8db9cc;
-}
-
-.stat-value {
-  font-size: 23px;
-  font-weight: 800;
-  color: #eafbff;
-}
-
-.pkg-card {
-  padding: 12px;
-  border-radius: 13px;
-  background-color: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(110, 226, 255, 0.16);
-}
-
-.pkg-card:hover {
-  border-color: rgba(130, 238, 255, 0.42);
-  background-color: rgba(99, 222, 255, 0.07);
-}
-
-.pkg-name {
-  font-weight: 800;
-  color: #eafbff;
-}
-
-.pkg-desc {
-  font-size: 10px;
-  color: #8db9cc;
-}
-
-.tag {
-  font-size: 9px;
-  font-weight: 700;
-  color: #54e5c0;
-}
-
-.tag-off {
-  color: #ffcf7a;
-}
-
-.big-action {
-  padding: 12px 16px;
-  border-radius: 13px;
-  font-weight: 800;
-}
-
-.section-title {
-  font-size: 12px;
-  font-weight: 800;
-  color: #bcefff;
-}
-
-.wizard-step {
-  padding: 6px 10px;
-  border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(110, 226, 255, 0.20);
-  color: #8db9cc;
-  font-size: 9px;
-  font-weight: 800;
-}
-
-.wizard-step.active {
-  background-image: linear-gradient(to bottom, #55dcff, #0a7db8);
-  border-color: #c2f7ff;
-  color: #ffffff;
-}
-
-.wizard-step.done {
-  background-color: rgba(99, 242, 192, 0.14);
-  border-color: rgba(99, 242, 192, 0.42);
-  color: #63f2c0;
-}
-
-.wizard-page {
-  padding: 22px 26px;
+  color: var(--aero-text-secondary);
 }
 
 .wizard-title {
-  font-size: 23px;
+  font-size: 21px;
   font-weight: 800;
-  color: #f2fdff;
+  color: var(--aero-text-primary);
 }
 
 .wizard-subtitle {
-  font-size: 11px;
-  color: #8db9cc;
+  font-size: 10px;
+  color: var(--aero-text-muted);
 }
 
-.disk-card {
-  padding: 12px;
-  border-radius: 13px;
-  background-color: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(110, 226, 255, 0.16);
-}
-
-.disk-card:checked {
-  background-color: rgba(56, 204, 255, 0.14);
-  border-color: rgba(130, 238, 255, 0.55);
-}
-
-.disk-title {
+/* --- Wizard Steps --- */
+.wizard-step {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--aero-glass-border);
+  color: var(--aero-text-muted);
+  font-size: 8px;
   font-weight: 800;
-  color: #eafbff;
+  transition: all 0.15s ease;
 }
 
+.wizard-step.active {
+  background-image: linear-gradient(135deg, var(--aero-accent), var(--aero-accent-press));
+  border-color: var(--aero-accent-hover);
+  color: #001a2e;
+  box-shadow: 0 2px 8px rgba(56, 204, 255, 0.35);
+}
+
+.wizard-step.done {
+  background-color: rgba(99, 242, 192, 0.16);
+  border-color: rgba(99, 242, 192, 0.45);
+  color: var(--aero-success);
+}
+
+/* --- Disk Card --- */
+.disk-card:checked {
+  background-color: rgba(56, 204, 255, 0.18);
+  border-color: var(--aero-accent);
+  box-shadow:
+    inset 0 1px 2px rgba(56, 204, 255, 0.1),
+    0 4px 16px rgba(56, 204, 255, 0.15);
+}
+
+/* --- Warning Card --- */
 .warning-card {
-  padding: 12px;
-  border-radius: 12px;
-  background-color: rgba(255, 127, 154, 0.10);
-  border: 1px solid rgba(255, 127, 154, 0.42);
+  background-color: rgba(255, 127, 154, 0.12);
+  border-color: rgba(255, 127, 154, 0.4);
 }
 
 .warning-title {
@@ -191,83 +275,209 @@
   color: #ff9ab1;
 }
 
+/* --- Log View --- */
 .log-view {
   font-family: "DejaVu Sans Mono", monospace;
-  font-size: 9px;
-  background-color: #010912;
+  font-size: 8px;
+  background-color: #010610;
   color: #bdefff;
-  padding: 9px;
+  padding: 8px;
   border-radius: 10px;
+  border: 1px solid var(--aero-glass-border);
 }
 
-.driver-card {
-  padding: 11px;
+/* --- Scrollbar (Frutiger Aero thin) --- */
+scrollbar {
+  border-radius: 6px;
+}
+
+scrollbar slider {
+  border-radius: 6px;
+  background-color: rgba(56, 204, 255, 0.35);
+  min-width: 8px;
+  min-height: 8px;
+  border: none;
+}
+
+scrollbar slider:hover {
+  background-color: rgba(56, 204, 255, 0.55);
+}
+
+scrollbar slider:active {
+  background-color: var(--aero-accent);
+}
+
+scrollbar trough {
+  background-color: transparent;
+  border-radius: 6px;
+}
+
+/* --- Switch (toggle) --- */
+switch {
+  border-radius: 16px;
+}
+
+switch:checked {
+  background-image: linear-gradient(180deg, var(--aero-accent), var(--aero-accent-press));
+}
+
+/* --- Check/Radio --- */
+checkbutton,
+radiobutton {
+  color: var(--aero-text-primary);
+}
+
+checkbutton:checked,
+radiobutton:checked {
+  color: var(--aero-accent);
+}
+
+/* --- Separator --- */
+separator {
+  color: var(--aero-glass-border);
+  border-top-color: var(--aero-glass-border);
+}
+
+/* --- Notebook/Tabs --- */
+notebook tab {
+  border-radius: 10px 10px 0 0;
+  padding: 8px 16px;
+  background-color: transparent;
+  color: var(--aero-text-muted);
+}
+
+notebook tab:checked {
+  background-color: var(--aero-glass-bg);
+  color: var(--aero-text-primary);
+  border: 1px solid var(--aero-glass-border;
+  border-bottom: none;
+}
+
+/* --- Dialogs --- */
+dialog {
+  border-radius: 18px;
+  background-color: var(--aero-glass-bg);
+  border: 1px solid var(--aero-glass-border);
+  box-shadow: 0 8px 32px var(--aero-shadow);
+}
+
+/* --- Tooltip --- */
+tooltip {
+  border-radius: 8px;
+  background-color: rgba(4, 18, 33, 0.95);
+  border: 1px solid var(--aero-glass-border);
+  color: var(--aero-text-primary);
+  padding: 6px 10px;
+  box-shadow: 0 4px 16px var(--aero-shadow);
+}
+
+/* --- Popovers/Menu --- */
+popover,
+menu {
   border-radius: 12px;
-  background-color: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(110, 226, 255, 0.14);
+  background-color: var(--aero-glass-bg);
+  border: 1px solid var(--aero-glass-border);
+  box-shadow: 0 8px 32px var(--aero-shadow);
 }
 
-.driver-name {
-  font-weight: 700;
-  color: #eafbff;
+menuitem {
+  padding: 8px 14px;
+  border-radius: 8px;
+  transition: background 0.1s ease;
 }
 
-.driver-detail {
-  color: #8db9cc;
-  font-family: "DejaVu Sans Mono", monospace;
-  font-size: 9px;
+menuitem:hover {
+  background-color: rgba(56, 204, 255, 0.12);
 }
 
-.update-version {
-  font-size: 17px;
-  font-weight: 800;
-  color: #38ccff;
+/* --- Scale/Slider --- */
+scale {
+  border-radius: 6px;
 }
 
-.changelog {
-  font-size: 10px;
-  color: #cdefff;
-  padding: 4px 0;
+scale trough {
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.06);
+  height: 6px;
 }
 
-.nav-section {
-  font-size: 9px;
-  font-weight: 800;
-  color: #5f8fa5;
-  padding: 10px 8px 3px 8px;
+scale slider {
+  border-radius: 50%;
+  background-color: var(--aero-accent);
+  min-width: 16px;
+  min-height: 16px;
+  box-shadow: 0 2px 6px rgba(56, 204, 255, 0.5);
 }
 
-.sidebar,
-.sidebar-list {
+scale slider:hover {
+  background-color: var(--aero-accent-hover);
+  box-shadow: 0 2px 10px rgba(56, 204, 255, 0.7);
+}
+
+/* --- Tree/List View --- */
+treeview,
+listview {
   background-color: transparent;
 }
 
-.sidebar-list row {
-  background-color: transparent;
+treeview:selected,
+listview:selected {
+  background-color: rgba(56, 204, 255, 0.18);
 }
 
-.sidebar-list row:selected {
-  background-color: transparent;
+treeview:selected:focus,
+listview:selected:focus {
+  background-color: rgba(56, 204, 255, 0.28);
 }
 
-.quick-tile {
-  padding: 12px;
-  border-radius: 14px;
-  background-image: linear-gradient(135deg, rgba(65, 194, 240, 0.18), rgba(4, 24, 44, 0.55));
-  border: 1px solid rgba(110, 226, 255, 0.22);
+/* --- Header Bar Title Buttons --- */
+headerbar button.titlebutton {
+  border-radius: 50%;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  margin: 0 2px;
 }
 
-.quick-tile:hover {
-  border-color: rgba(130, 238, 255, 0.6);
-  background-image: linear-gradient(135deg, rgba(65, 194, 240, 0.28), rgba(4, 24, 44, 0.65));
+headerbar button.titlebutton:hover {
+  background-color: rgba(56, 204, 255, 0.18);
 }
 
-.quick-title {
-  font-weight: 800;
-  color: #eafbff;
+/* --- Small screen optimization (1024x600) --- */
+@media (max-height: 650px) {
+  .wizard-page { padding: 14px 18px; }
+  .app-header { padding: 10px 14px; }
+  .hero { padding: 14px; }
+  .card, .pkg-card, .driver-card, .disk-card, .theme-card {
+    padding: 8px;
+  }
+  .wizard-title { font-size: 18px; }
+  .hero-title { font-size: 16px; }
+  .section-title { font-size: 10px; }
+  button { padding: 6px 12px; }
+  .entry { padding: 6px 10px; font-size: 12px; }
 }
 
-.quick-sub {
-  font-size: 9px;
-  color: #8db9cc;
+/* --- Animations --- */
+@keyframes aero-fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.wizard-page > * {
+  animation: aero-fade-in 0.22s ease-out;
+}
+
+/* --- Focus visible --- */
+*:focus-visible {
+  outline: 2px solid var(--aero-accent);
+  outline-offset: 2px;
+}
+
+/* --- Reduce motion --- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

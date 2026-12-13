@@ -110,6 +110,8 @@ acpid
 
 # --- fonts / icon theme / GTK engines -----------------------------------
 adwaita-icon-theme
+papirus-icon-theme
+librsvg2-common
 gtk2-engines-murrine
 gtk2-engines-pixbuf
 fonts-cantarell
