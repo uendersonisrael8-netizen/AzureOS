@@ -18,7 +18,7 @@ ROOTFS="$BUILD/rootfs"
 ISODIR="$BUILD/iso"
 ARCH=${ARCH:-amd64}
 case "$ARCH" in
-  amd64|x86_64) DEB_ARCH=amd64; KERNEL_PKG=linux-image-cloud-amd64; ISO_SUFFIX="64bit" ;;
+  amd64|x86_64) DEB_ARCH=amd64; KERNEL_PKG=linux-image-amd64; ISO_SUFFIX="64bit" ;;
   i386|i686)    DEB_ARCH=i386;    KERNEL_PKG=linux-image-686-pae;   ISO_SUFFIX="32bit" ;;
   *) echo "build-iso.sh: ARCH deve ser amd64 ou i386 (recebido: $ARCH)" >&2; exit 1 ;;
 esac
