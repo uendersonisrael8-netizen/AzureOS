@@ -55,6 +55,7 @@ jobs:
 
       - name: Instalar ferramentas do host
         run: |
+          sudo apt-get install -y --no-install-recommends software-properties-common
           sudo add-apt-repository universe -y
           sudo apt-get update -o Acquire::Retries=3
           sudo apt-get install -y --no-install-recommends \
@@ -216,6 +217,7 @@ jobs:
 
       - name: Instalar ferramentas do host (inclui qemu para cross-build)
         run: |
+          sudo apt-get install -y --no-install-recommends software-properties-common
           sudo add-apt-repository universe -y
           sudo apt-get update -o Acquire::Retries=3
           sudo apt-get install -y --no-install-recommends \
