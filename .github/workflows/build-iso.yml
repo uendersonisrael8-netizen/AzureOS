@@ -10,17 +10,27 @@ on:
         description: "Tag para publicar o ISO (ex.: v1.0.0). Vazio = apenas compilar."
         required: false
         default: ""
+      arch:
+        description: "Arquitetura para compilar (amd64, i386, ou both)"
+        required: false
+        default: "both"
+        type: choice
+        options:
+          - both
+          - amd64
+          - i386
 
 permissions:
   contents: write
 
 concurrency:
-  group: azureos-iso-${{ github.ref }}
+  group: azureos-iso-${{ github.ref }}-${{ github.event.inputs.arch || 'both' }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  build-amd64:
     name: Compilar AzureOS 64-bit
+    if: ${{ github.event.inputs.arch != 'i386' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -36,7 +46,6 @@ jobs:
             /usr/local/lib/android \
             /opt/ghc \
             /opt/hostedtoolcache/CodeQL \
-            /usr/local/share/boost \
             /usr/share/swift \
             /opt/az \
             /usr/local/.ghcup \
@@ -52,14 +61,17 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             debootstrap squashfs-tools xorriso mtools dosfstools \
             grub-common grub2-common grub-pc-bin grub-efi-amd64-bin \
+            isolinux syslinux-common syslinux-efi \
+            imagemagick \
             zstd xz-utils curl ca-certificates
 
-      - name: Compilar o ISO
+      - name: Compilar o ISO (amd64)
         env:
           DEBIAN_FRONTEND: noninteractive
+          ARCH: amd64
         run: sudo -E bash build-iso.sh
 
-      - name: Verificar o ISO
+      - name: Verificar o ISO (amd64)
         run: |
           test -s AzureOS-64bit.iso
           sha256sum -c AzureOS-64bit.iso.sha256
@@ -67,8 +79,8 @@ jobs:
           ls -lh AzureOS-64bit.iso AzureOS-64bit.iso.sha256
           df -h /
 
-      - name: Identificar a tag de publicação
-        id: meta
+      - name: Identificar a tag de publicação (amd64)
+        id: meta64
         shell: bash
         run: |
           TAG=""
@@ -81,11 +93,11 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG"
 
-      - name: Publicar a release com o ISO
-        if: steps.meta.outputs.tag != ''
+      - name: Publicar a release com o ISO (amd64)
+        if: steps.meta64.outputs.tag != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.meta.outputs.tag }}
+          TAG: ${{ steps.meta64.outputs.tag }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || \
             gh release create "$TAG" --title "AzureOS ${TAG#v}" --generate-notes
@@ -95,26 +107,128 @@ jobs:
             AzureOS-64bit.iso.build-info.txt \
             --clobber
 
-      - name: Guardar checksum e informações do build
+      - name: Guardar checksum e informações do build (amd64)
         uses: actions/upload-artifact@v4
         with:
-          name: AzureOS-build-${{ github.run_number }}
+          name: AzureOS-build-64bit-${{ github.run_number }}
           path: |
             AzureOS-64bit.iso.sha256
             AzureOS-64bit.iso.build-info.txt
           if-no-files-found: error
           retention-days: 30
 
-      - name: Resumo
+  build-i386:
+    name: Compilar AzureOS 32-bit (i686-PAE)
+    if: ${{ github.event.inputs.arch != 'amd64' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Liberar espaço em disco
+        run: |
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL \
+            /usr/share/swift \
+            /opt/az \
+            /usr/local/.ghcup \
+            /usr/share/miniconda \
+            /opt/microsoft \
+            /usr/local/julia* || true
+          sudo apt-get clean
+          df -h /
+
+      - name: Instalar ferramentas do host (inclui qemu-user-static para cross-build)
+        run: |
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends \
+            debootstrap squashfs-tools xorriso mtools dosfstools \
+            grub-common grub2-common grub-pc-bin grub-efi-amd64-bin \
+            isolinux syslinux-common syslinux-efi \
+            imagemagick \
+            qemu-user-static \
+            zstd xz-utils curl ca-certificates
+
+      - name: Compilar o ISO (i386)
+        env:
+          DEBIAN_FRONTEND: noninteractive
+          ARCH: i386
+        run: sudo -E bash build-iso.sh
+
+      - name: Verificar o ISO (i386)
+        run: |
+          test -s AzureOS-32bit.iso
+          sha256sum -c AzureOS-32bit.iso.sha256
+          cat AzureOS-32bit.iso.build-info.txt
+          ls -lh AzureOS-32bit.iso AzureOS-32bit.iso.sha256
+          df -h /
+
+      - name: Identificar a tag de publicação (i386)
+        id: meta32
+        shell: bash
+        run: |
+          TAG=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          if [ -n "${{ inputs.release_tag }}" ]; then
+            TAG="${{ inputs.release_tag }}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG"
+
+      - name: Publicar a release com o ISO (i386)
+        if: steps.meta32.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta32.outputs.tag }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "AzureOS ${TAG#v}" --generate-notes
+          gh release upload "$TAG" \
+            AzureOS-32bit.iso \
+            AzureOS-32bit.iso.sha256 \
+            AzureOS-32bit.iso.build-info.txt \
+            --clobber
+
+      - name: Guardar checksum e informações do build (i386)
+        uses: actions/upload-artifact@v4
+        with:
+          name: AzureOS-build-32bit-${{ github.run_number }}
+          path: |
+            AzureOS-32bit.iso.sha256
+            AzureOS-32bit.iso.build-info.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  summary:
+    name: Resumo
+    needs: [build-amd64, build-i386]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Resumo do build
         run: |
           {
-            echo "## AzureOS 64-bit"
+            echo "## AzureOS ISO Build Summary"
             echo ""
             echo "- Commit: \`${GITHUB_SHA:0:8}\`"
-            echo "- Kernel: $(grep '^kernel:' AzureOS-64bit.iso.build-info.txt | cut -d' ' -f2-)"
-            echo "- Tamanho: $(du -h AzureOS-64bit.iso | cut -f1)"
-            echo "- SHA-256: \`$(cut -d' ' -f1 AzureOS-64bit.iso.sha256)\`"
-            if [ -n "${{ steps.meta.outputs.tag }}" ]; then
-              echo "- Release: ${{ steps.meta.outputs.tag }}"
+            echo "- Trigger: ${{ github.event_name }}"
+            if [ -n "${{ inputs.release_tag }}" ]; then
+              echo "- Release tag: ${{ inputs.release_tag }}"
             fi
+            echo ""
+            echo "### Artifacts"
+            for f in AzureOS-*.iso.build-info.txt; do
+              if [ -f "$f" ]; then
+                echo "- \`$f\`"
+                grep -E '^(kernel|size_bytes|sha256):' "$f" | sed 's/^/  /'
+              fi
+            done
           } >> "$GITHUB_STEP_SUMMARY"

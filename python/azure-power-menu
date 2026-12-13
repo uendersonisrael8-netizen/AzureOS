@@ -50,7 +50,7 @@ class PowerMenu:
         body = tk.Frame(root, bg=BG, padx=16, pady=4)
         body.pack(fill="both", expand=True)
         items = [
-            ("Bloquear a tela", "azure-power", "azure-lock", "azure-power.png", False),
+            ("Bloquear a tela", "azure-power", "lock", "azure-power.png", False),
             ("Sair da sessão", "azure-power", "logout", "azure-power.png", False),
             ("Suspender", "azure-power", "suspend", "azure-power.png", False),
             ("Reiniciar", "azure-power", "reboot", "azure-power.png", True),

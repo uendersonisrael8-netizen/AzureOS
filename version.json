@@ -1,20 +1,27 @@
 {
-  "version": "1.0.0",
-  "codename": "Azure Wave",
-  "release_date": "2026-12-12",
+  "version": "1.1.0",
+  "codename": "Atom Optimized",
+  "release_date": "2026-12-13",
   "channel": "stable",
   "repo": "uendersonisrael8-netizen/AzureOS",
   "branch": "main",
   "iso_name": "AzureOS-64bit.iso",
   "iso_url": "https://github.com/uendersonisrael8-netizen/AzureOS/releases/latest/download/AzureOS-64bit.iso",
+  "iso_name_32bit": "AzureOS-32bit.iso",
+  "iso_url_32bit": "https://github.com/uendersonisrael8-netizen/AzureOS/releases/latest/download/AzureOS-32bit.iso",
   "sha256": "",
   "min_updater": "1.0.0",
   "changelog": [
-    "Primeira versão pública do AzureOS 64-bit (amd64).",
-    "Desktop Openbox + Tint2 + Plank + Rofi com tema Azure Glass.",
-    "Picom 12 com animações de zoom/fade no estilo macOS e backend xrender.",
-    "Wine64/Wine32 com binfmt, MIME, wineserver no boot e winetricks.",
-    "Azure Installer, Azure Control Center, Azure Store, Driver Manager e Updater.",
-    "Modo Turbo RAM na barra superior e zram configurado para PCs de 256 MB."
+    "Correção crítica de bootloop em BIOS Legacy (Intel Atom, netbooks 2008-2015): ISO híbrida com ISOLINUX + GRUB EFI.",
+    "Removidos parâmetros 'quiet splash' do boot padrão: mensagens de kernel visíveis para diagnóstico.",
+    "Novas opções de boot: 'compatibilidade' (nomodeset + noapic + acpi=force) e 'debug'.",
+    "Arquitetura dual: amd64 (PCs modernos) e i386/i686-PAE (Atom 32-bit nativo, metade da RAM).",
+    "ZRAM otimizado: algoritmo lz4 (mais rápido em Atom), 75% da RAM (768 MB em 1 GB).",
+    "earlyoom agressivo: mata processos em 2% RAM livre, protege sessão desktop.",
+    "Serviços pesados desabilitados por padrão: Bluetooth, CUPS, Avahi, Plymouth, NetworkManager (on-demand).",
+    "Firefox ESR removido (muito pesado); Netsurf-GTK incluído (~30 MB RAM). GVFS/udisks2 removidos.",
+    "Kernel otimizado: linux-image-cloud-amd64 (64-bit) e linux-image-686-pae (32-bit).",
+    "sysctl hardening: vm.min_free_kbytes=16M, oom_kill_allocating_task=1.",
+    "Openbox autostart condicional: nm-applet, pasystray, blueman só iniciam se serviços ativos."
   ]
 }

@@ -1,5 +1,6 @@
 # AzureOS zram swap — compressed RAM swap for 256 MB machines.
-# zstd gives the best ratio while staying fast on old Atom CPUs.
-ALGO=zstd
-PERCENT=50
+# lz4 is fastest on old Atom CPUs; zstd gives better ratio but slower.
+# PERCENT=75 allocates up to 75% of RAM as compressed swap (768 MB on 1 GB).
+ALGO=lz4
+PERCENT=75
 PRIORITY=100

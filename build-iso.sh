@@ -1,21 +1,28 @@
 #!/bin/bash
-# Build the bootable AzureOS 64-bit ISO.
+# Build the bootable AzureOS ISO (32-bit i686-PAE + 64-bit amd64 dual-arch).
 #
-# Must run as root on a Debian/Ubuntu x86_64 host (or in GitHub Actions). The
-# script bootstraps a complete Debian 12 Bookworm amd64 root filesystem,
-# installs the AzureOS package set and desktop layer, builds Picom 12.5, then
-# packs everything into a hybrid BIOS/UEFI ISO with GRUB.
+# Must run as root on a Debian/Ubuntu host (or in GitHub Actions). The script
+# bootstraps a minimal Debian 12 Bookworm rootfs, installs the AzureOS package
+# set, builds Picom 12.5, then packs everything into a hybrid BIOS/UEFI ISO
+# with GRUB + ISOLINUX for maximum legacy BIOS compatibility (Intel Atom,
+# netbooks 2008-2015). Target: <256 MB RAM idle on 1 GB machines.
 #
 # Usage:
-#   sudo bash build-iso.sh
-#   OUTPUT=/tmp/AzureOS.iso KEEP_BUILD=1 sudo -E bash build-iso.sh
+#   sudo bash build-iso.sh [ARCH=amd64|i386]
+#   OUTPUT=/tmp/AzureOS.iso ARCH=i386 KEEP_BUILD=1 sudo -E bash build-iso.sh
 set -euo pipefail
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 BUILD=${BUILD_DIR:-"$ROOT/build"}
 ROOTFS="$BUILD/rootfs"
 ISODIR="$BUILD/iso"
-OUTPUT=${OUTPUT:-"$ROOT/AzureOS-64bit.iso"}
+ARCH=${ARCH:-amd64}
+case "$ARCH" in
+  amd64|x86_64) DEB_ARCH=amd64; KERNEL_PKG=linux-image-cloud-amd64; ISO_SUFFIX="64bit" ;;
+  i386|i686)    DEB_ARCH=i386;    KERNEL_PKG=linux-image-686-pae;   ISO_SUFFIX="32bit" ;;
+  *) echo "build-iso.sh: ARCH deve ser amd64 ou i386 (recebido: $ARCH)" >&2; exit 1 ;;
+esac
+OUTPUT=${OUTPUT:-"$ROOT/AzureOS-${ISO_SUFFIX}.iso"}
 SUITE=${SUITE:-bookworm}
 MIRROR=${MIRROR:-http://deb.debian.org/debian}
 SECURITY=${SECURITY:-http://security.debian.org/debian-security}
@@ -31,10 +38,8 @@ if [ "$(id -u)" -ne 0 ]; then
   echo "build-iso.sh: execute como root: sudo bash build-iso.sh" >&2
   exit 1
 fi
-case "$(uname -m)" in
-  x86_64|amd64) ;;
-  *) echo "build-iso.sh: é necessário um host x86_64 (atual: $(uname -m))." >&2; exit 1 ;;
-esac
+# Host can be x86_64 building i386 via debootstrap --foreign + qemu-user-static
+# or native i386 host. We only require debootstrap + qemu-user-static for cross-build.
 
 MOUNTS=()
 FINISHED=0
@@ -67,8 +72,14 @@ log "Verificando as ferramentas do host"
 HOST_DEPS=(
   debootstrap squashfs-tools xorriso mtools dosfstools
   grub-common grub2-common grub-pc-bin grub-efi-amd64-bin
+  isolinux syslinux-common syslinux-efi
+  imagemagick
   zstd xz-utils curl ca-certificates
 )
+# qemu-user-static needed only for cross-architecture builds (x86_64 host -> i386 target)
+if [ "$DEB_ARCH" != "$(dpkg --print-architecture)" ]; then
+  HOST_DEPS+=(qemu-user-static)
+fi
 MISSING=()
 for package in "${HOST_DEPS[@]}"; do
   if ! dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q "install ok installed"; then
@@ -80,22 +91,39 @@ if [ "${#MISSING[@]}" -gt 0 ]; then
   apt-get update -o Acquire::Retries=3
   apt-get install -y --no-install-recommends "${MISSING[@]}"
 fi
-for command in debootstrap mksquashfs grub-mkrescue xorriso; do
+for command in debootstrap mksquashfs grub-mkrescue xorriso isohybrid; do
   command -v "$command" >/dev/null 2>&1 || {
     echo "build-iso.sh: comando ausente: $command" >&2
     exit 1
   }
 done
 
-log "Criando o sistema base Debian ${SUITE} amd64"
+log "Criando o sistema base Debian ${SUITE} ${DEB_ARCH}"
 rm -rf "$ROOTFS" "$ISODIR" "$OUTPUT" "$OUTPUT.sha256"
 mkdir -p "$BUILD"
-debootstrap \
-  --arch=amd64 \
-  --variant=minbase \
-  --components=main,contrib,non-free,non-free-firmware \
-  --include=ca-certificates,curl,gnupg \
-  "$SUITE" "$ROOTFS" "$MIRROR"
+
+# Cross-architecture debootstrap requires --foreign + second-stage via qemu-user-static
+if [ "$DEB_ARCH" = "$(dpkg --print-architecture)" ]; then
+  debootstrap \
+    --arch="$DEB_ARCH" \
+    --variant=minbase \
+    --components=main,contrib,non-free,non-free-firmware \
+    --include=ca-certificates,curl,gnupg \
+    "$SUITE" "$ROOTFS" "$MIRROR"
+else
+  # First stage (foreign architecture)
+  debootstrap \
+    --arch="$DEB_ARCH" \
+    --variant=minbase \
+    --components=main,contrib,non-free,non-free-firmware \
+    --include=ca-certificates,curl,gnupg \
+    --foreign \
+    "$SUITE" "$ROOTFS" "$MIRROR"
+  # Second stage inside chroot via qemu
+  cp /usr/bin/qemu-*-static "$ROOTFS/usr/bin/" 2>/dev/null || true
+  chroot_run /debootstrap/debootstrap --second-stage
+  rm -f "$ROOTFS/usr/bin/qemu-*-static"
+fi
 
 cat > "$ROOTFS/etc/apt/sources.list" <<EOF
 deb $MIRROR $SUITE main contrib non-free non-free-firmware
@@ -138,8 +166,10 @@ chroot_run() {
     "$@"
 }
 
-log "Configurando o APT e a arquitetura i386 (Wine 32 bits)"
-chroot_run dpkg --add-architecture i386
+log "Configurando o APT e arquiteturas (Wine 32 bits no amd64)"
+if [ "$DEB_ARCH" = "amd64" ]; then
+  chroot_run dpkg --add-architecture i386
+fi
 printf '%s\n' \
   'lightdm shared/default-x-display-manager select lightdm' \
   'keyboard-configuration keyboard-configuration/layoutcode string br' \
@@ -163,7 +193,7 @@ read_list() {
 mapfile -t BASE_PACKAGES < <(read_list "$ROOT/config/packages-base.list")
 mapfile -t LIVE_PACKAGES < <(read_list "$ROOT/config/packages-live.list")
 
-log "Instalando o conjunto de pacotes do AzureOS"
+log "Instalando o conjunto de pacotes do AzureOS (kernel otimizado: $KERNEL_PKG)"
 note "${#BASE_PACKAGES[@]} pacotes base + ${#LIVE_PACKAGES[@]} pacotes live"
 chroot_run apt-get install -y \
   --no-install-recommends \
@@ -171,7 +201,7 @@ chroot_run apt-get install -y \
   -o Dpkg::Options::=--force-confdef \
   -o Dpkg::Options::=--force-confold \
   "${BASE_PACKAGES[@]}" "${LIVE_PACKAGES[@]}" \
-  linux-image-amd64 initramfs-tools systemd-sysv
+  "$KERNEL_PKG" initramfs-tools systemd-sysv
 chroot_run apt-get clean
 
 log "Copiando o AzureOS para dentro do sistema"
@@ -179,8 +209,8 @@ mkdir -p "$ROOTFS/opt/azureos-src"
 tar -C "$ROOT" \
   --exclude=./build \
   --exclude=./.git \
-  --exclude=./AzureOS-64bit.iso \
-  --exclude=./AzureOS-64bit.iso.sha256 \
+  --exclude=./AzureOS-*.iso \
+  --exclude=./AzureOS-*.iso.sha256 \
   -cf - . | tar -C "$ROOTFS/opt/azureos-src" -xf -
 
 log "Aplicando a camada AzureOS na mídia ao vivo"
@@ -230,11 +260,22 @@ if [ -x "$ROOTFS/usr/sbin/locale-gen" ]; then
   chroot_run locale-gen >/dev/null 2>&1 || true
 fi
 
+# Disable heavy services by default for low-RAM machines
 chroot_run systemctl set-default graphical.target >/dev/null 2>&1 || true
-for unit in lightdm NetworkManager zramswap earlyoom azure-turbo-auto.timer systemd-binfmt live-config.service; do
+for unit in lightdm zramswap earlyoom azure-turbo-auto.timer systemd-binfmt live-config.service; do
   chroot_run systemctl enable "$unit" >/dev/null 2>&1 || true
 done
+# NetworkManager started on-demand via dbus; disable auto-start to save RAM
+chroot_run systemctl disable NetworkManager >/dev/null 2>&1 || true
+# Disable bluetooth, cups, avahi, plymouth by default
+chroot_run systemctl disable bluetooth >/dev/null 2>&1 || true
+chroot_run systemctl disable cups >/dev/null 2>&1 || true
+chroot_run systemctl disable avahi-daemon >/dev/null 2>&1 || true
+chroot_run systemctl disable plymouth-start >/dev/null 2>&1 || true
 chroot_run systemctl --global enable azure-wine.service >/dev/null 2>&1 || true
+
+# Mask plymouth to prevent it from being pulled in
+chroot_run systemctl mask plymouth-start plymouth-read-write plymouth-quit >/dev/null 2>&1 || true
 
 log "Limpando o sistema para a mídia"
 rm -f "$ROOTFS/usr/sbin/policy-rc.d"
@@ -252,7 +293,7 @@ find "$ROOTFS/var/log" -type f -delete 2>/dev/null || true
 rm -f "$ROOTFS/root/.bash_history" "$ROOTFS/root/.wget-hsts"
 chroot_run apt-get clean
 
-log "Atualizando o initramfs (live-boot, Plymouth e firmware)"
+log "Atualizando o initramfs (live-boot, firmware — sem plymouth)"
 chroot_run update-initramfs -u -k all
 
 log "Desmontando o sistema e preparando a imagem"
@@ -272,14 +313,14 @@ if [ -z "$INITRD" ] || [ ! -s "$INITRD" ]; then
 fi
 note "kernel: $(basename "$KERNEL")"
 
-mkdir -p "$ISODIR/live" "$ISODIR/boot/grub/themes/azure" "$ISODIR/boot/grub/fonts"
+mkdir -p "$ISODIR/live" "$ISODIR/boot/grub/themes/azure" "$ISODIR/boot/grub/fonts" "$ISODIR/isolinux"
 cp -L "$KERNEL" "$ISODIR/live/vmlinuz"
 cp -L "$INITRD" "$ISODIR/live/initrd.img"
 if [ -f /usr/share/grub/unicode.pf2 ]; then
   cp /usr/share/grub/unicode.pf2 "$ISODIR/boot/grub/fonts/unicode.pf2"
 fi
 
-log "Compactando o sistema de arquivos (squashfs)"
+log "Compactando o sistema de arquivos (squashfs, zstd nível 15 para melhor ratio em RAM baixa)"
 rm -f "$ISODIR/live/filesystem.squashfs"
 if ! mksquashfs "$ROOTFS" "$ISODIR/live/filesystem.squashfs" \
     -noappend -no-progress -comp zstd -Xcompression-level 15 -b 256K; then
@@ -289,14 +330,17 @@ if ! mksquashfs "$ROOTFS" "$ISODIR/live/filesystem.squashfs" \
     -noappend -no-progress -comp xz -b 512K
 fi
 
-cp "$ROOT/config/grub/theme/theme.txt" "$ISODIR/boot/grub/themes/azure/theme.txt"
-if [ -f "$ROOT/assets/wallpaper.png" ]; then
-  cp "$ROOT/assets/wallpaper.png" "$ISODIR/boot/grub/themes/azure/background.png"
-fi
+# Common kernel parameters for all entries (no quiet/splash for debugging)
+# base: boot=live components username=azure hostname=azureos
+# compat: noapic acpi=force nomodeset xforcevesa
+# locale/kbd: locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo
+BASE_CMDLINE="boot=live components username=azure hostname=azureos locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo"
+COMPAT_CMDLINE="${BASE_CMDLINE} noapic acpi=force nomodeset xforcevesa"
+DEBUG_CMDLINE="${BASE_CMDLINE} debug"
 
-cat > "$ISODIR/boot/grub/grub.cfg" <<'EOF'
+cat > "$ISODIR/boot/grub/grub.cfg" <<EOF
 set default=0
-set timeout=8
+set timeout=10
 insmod all_video
 insmod gfxterm
 insmod png
@@ -310,17 +354,18 @@ if [ -f /boot/grub/themes/azure/theme.txt ]; then
     set theme=/boot/grub/themes/azure/theme.txt
 fi
 
-menuentry "AzureOS 64-bit — Experimentar sem instalar" --class azureos {
-    linux /live/vmlinuz boot=live components username=azure hostname=azureos \
-        locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo \
-        quiet splash
+menuentry "AzureOS ${ISO_SUFFIX} — Live (recomendado)" --class azureos {
+    linux /live/vmlinuz ${BASE_CMDLINE}
     initrd /live/initrd.img
 }
 
-menuentry "AzureOS 64-bit — Modo de compatibilidade" --class azureos {
-    linux /live/vmlinuz boot=live components username=azure hostname=azureos \
-        locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo \
-        nomodeset xforcevesa quiet splash
+menuentry "AzureOS ${ISO_SUFFIX} — Live (compatibilidade: nomodeset + noapic + acpi=force)" --class azureos {
+    linux /live/vmlinuz ${COMPAT_CMDLINE}
+    initrd /live/initrd.img
+}
+
+menuentry "AzureOS ${ISO_SUFFIX} — Live (debug: mostrar todo log do kernel)" --class azureos {
+    linux /live/vmlinuz ${DEBUG_CMDLINE}
     initrd /live/initrd.img
 }
 
@@ -333,8 +378,93 @@ menuentry "Desligar" {
 }
 EOF
 
-log "Gerando o ISO híbrido (BIOS + UEFI)"
-grub-mkrescue -o "$OUTPUT" "$ISODIR"
+# ISOLINUX config for legacy BIOS (better compatibility with old Atom BIOSes)
+cat > "$ISODIR/isolinux/isolinux.cfg" <<EOF
+UI menu.c32
+PROMPT 0
+TIMEOUT 100
+DEFAULT live
+
+MENU TITLE AzureOS ${ISO_SUFFIX} — Boot Menu (BIOS Legacy)
+MENU BACKGROUND splash.png
+MENU COLOR border       30;44   #40ffffff #a0000000 std
+MENU COLOR title        1;36;44 #90ffffff #a0000000 std
+MENU COLOR sel          7;37;40 #e0ffffff #20ffffff all
+MENU COLOR unsel        37;44   #50ffffff #a0000000 std
+
+LABEL live
+  MENU LABEL AzureOS ${ISO_SUFFIX} — Live (recomendado)
+  KERNEL /live/vmlinuz
+  APPEND initrd=/live/initrd.img ${BASE_CMDLINE}
+
+LABEL live-compat
+  MENU LABEL AzureOS ${ISO_SUFFIX} — Live (compatibilidade: nomodeset + noapic + acpi=force)
+  KERNEL /live/vmlinuz
+  APPEND initrd=/live/initrd.img ${COMPAT_CMDLINE}
+
+LABEL live-debug
+  MENU LABEL AzureOS ${ISO_SUFFIX} — Live (debug: mostrar todo log do kernel)
+  KERNEL /live/vmlinuz
+  APPEND initrd=/live/initrd.img ${DEBUG_CMDLINE}
+
+LABEL reboot
+  MENU LABEL Reiniciar
+  COM32 reboot.c32
+
+LABEL poweroff
+  MENU LABEL Desligar
+  COM32 poweroff.c32
+EOF
+
+# Copy ISOLINUX binaries
+cp /usr/lib/ISOLINUX/isolinux.bin "$ISODIR/isolinux/" 2>/dev/null || \
+  cp /usr/lib/syslinux/bios/isolinux.bin "$ISODIR/isolinux/"
+cp /usr/lib/ISOLINUX/menu.c32 "$ISODIR/isolinux/" 2>/dev/null || \
+  cp /usr/lib/syslinux/bios/menu.c32 "$ISODIR/isolinux/"
+cp /usr/lib/ISOLINUX/libcom32.c32 "$ISODIR/isolinux/" 2>/dev/null || \
+  cp /usr/lib/syslinux/bios/libcom32.c32 "$ISODIR/isolinux/"
+cp /usr/lib/ISOLINUX/libutil.c32 "$ISODIR/isolinux/" 2>/dev/null || \
+  cp /usr/lib/syslinux/bios/libutil.c32 "$ISODIR/isolinux/"
+cp /usr/lib/ISOLINUX/reboot.c32 "$ISODIR/isolinux/" 2>/dev/null || \
+  cp /usr/lib/syslinux/bios/reboot.c32 "$ISODIR/isolinux/"
+cp /usr/lib/ISOLINUX/poweroff.c32 "$ISODIR/isolinux/" 2>/dev/null || \
+  cp /usr/lib/syslinux/bios/poweroff.c32 "$ISODIR/isolinux/"
+
+# Create a simple splash for ISOLINUX (reuse GRUB background if exists)
+if [ -f "$ISODIR/boot/grub/themes/azure/background.png" ]; then
+  convert "$ISODIR/boot/grub/themes/azure/background.png" -resize 640x480! "$ISODIR/isolinux/splash.png" 2>/dev/null || \
+    cp "$ISODIR/boot/grub/themes/azure/background.png" "$ISODIR/isolinux/splash.png"
+fi
+
+# UEFI boot support: copy GRUB EFI binaries
+mkdir -p "$ISODIR/EFI/boot"
+if [ "$DEB_ARCH" = "amd64" ]; then
+  grub-mkimage -O x86_64-efi -o "$ISODIR/EFI/boot/bootx64.efi" \
+    -p "/boot/grub" part_gpt part_msdos fat iso9660 normal chain linux search search_label search_fs_uuid configfile gfxterm gfxmenu png
+else
+  grub-mkimage -O i386-efi -o "$ISODIR/EFI/boot/bootia32.efi" \
+    -p "/boot/grub" part_gpt part_msdos fat iso9660 normal chain linux search search_label search_fs_uuid configfile gfxterm gfxmenu png
+fi
+cp "$ISODIR/boot/grub/grub.cfg" "$ISODIR/EFI/boot/grub.cfg" 2>/dev/null || true
+
+log "Gerando o ISO híbrido (BIOS Legacy via ISOLINUX + UEFI via GRUB + MBR hybrid)"
+# Use xorriso directly for full control over hybrid MBR + EFI
+xorriso -as mkisofs \
+  -o "$OUTPUT" \
+  -iso-level 3 \
+  -full-iso9660-filenames \
+  -volid "AZUREOS_${ISO_SUFFIX^^}" \
+  -eltorito-boot isolinux/isolinux.bin \
+  -eltorito-catalog isolinux/boot.cat \
+  -no-emul-boot -boot-load-size 4 -boot-info-table \
+  -eltorito-alt-boot \
+  -e EFI/boot/boot${DEB_ARCH}.efi \
+  -no-emul-boot -isohybrid-gpt-basdat \
+  -isohybrid-mbr /usr/lib/ISOLINUX/isohdpfx.bin \
+  "$ISODIR"
+
+# Make ISO hybrid-bootable on USB (isohybrid)
+isohybrid --uefi "$OUTPUT" 2>/dev/null || isohybrid "$OUTPUT"
 
 if [ ! -s "$OUTPUT" ]; then
   echo "build-iso.sh: o ISO não foi criado." >&2

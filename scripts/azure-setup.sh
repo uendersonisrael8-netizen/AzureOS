@@ -249,13 +249,24 @@ install -m 0644 "$REPO"/config/systemd/user/*.service /usr/lib/systemd/user/ 2>/
 if [ "$NO_SERVICES" -eq 0 ]; then
   systemctl daemon-reload >/dev/null 2>&1 || true
   systemctl set-default graphical.target >/dev/null 2>&1 || true
-  for unit in azure-turbo-auto.timer zramswap earlyoom lightdm NetworkManager systemd-binfmt; do
+  # Essential services only (disable heavy ones by default for 1 GB RAM)
+  for unit in azure-turbo-auto.timer zramswap earlyoom lightdm systemd-binfmt; do
     systemctl enable "$unit" >/dev/null 2>&1 || true
   done
+  # NetworkManager started on-demand via dbus; disable auto-start to save ~30 MB RAM
+  systemctl disable NetworkManager >/dev/null 2>&1 || true
+  # Disable bluetooth, cups, avahi, plymouth by default
+  systemctl disable bluetooth >/dev/null 2>&1 || true
+  systemctl disable cups >/dev/null 2>&1 || true
+  systemctl disable avahi-daemon >/dev/null 2>&1 || true
+  systemctl disable plymouth-start >/dev/null 2>&1 || true
+  # Mask plymouth to prevent it from being pulled in
+  systemctl mask plymouth-start plymouth-read-write plymouth-quit >/dev/null 2>&1 || true
   if command -v systemctl >/dev/null 2>&1; then
     systemctl --global enable azure-wine.service >/dev/null 2>&1 || true
   fi
-  log "serviços habilitados: azure-turbo-auto.timer, zramswap, earlyoom, lightdm, NetworkManager"
+  log "serviços habilitados: azure-turbo-auto.timer, zramswap, earlyoom, lightdm"
+  log "serviços desabilitados por padrão: NetworkManager, bluetooth, cups, avahi-daemon, plymouth"
 fi
 
 section "Configuração inicial de novos usuários"

@@ -37,20 +37,20 @@ if command -v xdg-user-dirs-update >/dev/null 2>&1; then
   xdg-user-dirs-update >/dev/null 2>&1 || true
 fi
 
-# Sound server and the Windows compatibility layer start quietly with the
-# session. Both are optional; missing services must never block the desktop.
-if command -v pulseaudio >/dev/null 2>&1; then
-  pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || true
-fi
+# Sound server: start on-demand via autospawn (pulseaudio --start handled by systemd user socket)
+# Don't force-start pulseaudio here to save RAM on 1 GB machines.
+# Wine compatibility layer: start wineserver persistently for faster .exe launches.
 if command -v wineserver >/dev/null 2>&1; then
   wineserver -p >/dev/null 2>&1 &
 fi
 
+# xsettingsd for GTK theme/font settings
 if command -v xsettingsd >/dev/null 2>&1; then
   pkill -x xsettingsd >/dev/null 2>&1 || true
   xsettingsd -c "$HOME/.config/xsettingsd/xsettingsd.conf" >/dev/null 2>&1 &
 fi
 
+# Set wallpaper (only if feh available)
 WALLPAPER=$(python3 -c 'import sys; sys.path.insert(0,"/usr/local/lib/azureos"); from azureos_core import THEMES, WALLPAPER_DIR, get_settings; s=get_settings(); print(WALLPAPER_DIR / THEMES.get(s.get("theme","Azure"), THEMES["Azure"])["wallpaper"])' 2>/dev/null || true)
 if [ -n "${WALLPAPER:-}" ] && [ -f "$WALLPAPER" ] && command -v feh >/dev/null 2>&1; then
   feh --no-fehbg --bg-fill "$WALLPAPER" >/dev/null 2>&1 || true

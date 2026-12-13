@@ -184,6 +184,8 @@ def validate_config(config: dict) -> dict:
         raise ValueError("nome do computador inválido")
     if len(config["password"]) < 6:
         raise ValueError("a senha precisa ter pelo menos 6 caracteres")
+    if any(char in str(config["password"]) for char in "\r\n:"):
+        raise ValueError("a senha não pode conter dois-pontos nem quebras de linha")
     if not SAFE_TIMEZONE.match(config["timezone"]):
         raise ValueError("fuso horário inválido")
     if config["keymap"] not in ("br", "us", "es", "pt", "gb", "de", "fr"):
@@ -510,14 +512,37 @@ def install_bootloader(disk: str, uefi: bool) -> None:
 def purge_live_packages() -> None:
     step("Removendo os componentes exclusivos da mídia ao vivo")
     # The installed system must not carry live-boot/live-config or their
-    # initramfs hooks. apt works from the dpkg database even though the ISO
-    # ships without apt lists.
-    chroot("apt-get", "purge", "-y",
-           "live-boot", "live-boot-initramfs-tools",
-           "live-config", "live-config-systemd",
-           "live-tools", "user-setup", check=False)
+    # initramfs hooks. `dpkg --purge` works without the apt lists removed from
+    # the ISO and is safe when a package is not installed. Purge in dependency
+    # order (configuration first, boot hook last).
+    for package in (
+        "live-config",
+        "live-config-systemd",
+        "live-tools",
+        "user-setup",
+        "live-boot",
+        "live-boot-initramfs-tools",
+    ):
+        status = chroot("dpkg-query", "-W", "-f=${Status}", package, check=False)
+        if status.returncode == 0 and "install ok installed" in (status.stdout or ""):
+            chroot("dpkg", "--purge", package, check=False)
     chroot("systemctl", "disable", "live-config.service", check=False)
-    shutil.rmtree(TARGET / "lib" / "live", ignore_errors=True)
+    for leftover in (
+        TARGET / "lib" / "live",
+        TARGET / "usr" / "lib" / "live",
+        TARGET / "var" / "lib" / "live",
+        TARGET / "etc" / "live",
+    ):
+        shutil.rmtree(leftover, ignore_errors=True)
+    # Remove hooks even if a package removal script was interrupted.
+    for hook in (
+        TARGET / "usr" / "share" / "initramfs-tools" / "hooks" / "live-boot",
+        TARGET / "etc" / "initramfs-tools" / "conf.d" / "live-boot.conf",
+    ):
+        try:
+            hook.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def configure_services() -> None:

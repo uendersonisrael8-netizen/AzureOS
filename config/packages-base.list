@@ -31,9 +31,9 @@ xserver-xorg-input-libinput
 xserver-xorg-video-intel
 xserver-xorg-video-vesa
 xserver-xorg-video-fbdev
-xserver-xorg-video-amdgpu
-xserver-xorg-video-ati
-xserver-xorg-video-nouveau
+# xserver-xorg-video-amdgpu     # heavy, only for modern AMD
+# xserver-xorg-video-ati        # heavy, only for older AMD
+# xserver-xorg-video-nouveau    # heavy, only for NVIDIA
 x11-xserver-utils
 x11-utils
 xinit
@@ -47,39 +47,37 @@ i3lock
 xbacklight
 numlockx
 
-# --- desktop / shell ----------------------------------------------------
+# --- desktop / shell (ultraleve) ----------------------------------------
 openbox
 obconf
 tint2
 plank
 rofi
-picom
 feh
 gsimplecal
 lxpolkit
 xsettingsd
 lightdm
 lightdm-gtk-greeter
-plymouth
-plymouth-themes
+# plymouth removed (causes boot issues on old hardware, wastes RAM)
+# plymouth-themes removed
 dunst
 
-# --- applications -------------------------------------------------------
+# --- applications (leve) ------------------------------------------------
 pcmanfm
-gvfs
-gvfs-backends
-gvfs-fuse
-udisks2
+# gvfs + backends + fuse removed (heavy, pulls udisks2, polkit, etc.)
+# udisks2 removed (use pmount/udisksctl manually if needed)
 sakura
-firefox-esr
+# firefox-esr removed (too heavy for 1 GB RAM; install via Azure Store)
 mpv
 gpicview
-evince
+# evince removed (heavy; use gpicview for images, mousepad for text)
 xarchiver
 lxtask
 lxrandr
 mousepad
 galculator
+netsurf-gtk                   # ultraleve browser (~30 MB RAM) instead of Firefox
 
 # --- network ------------------------------------------------------------
 network-manager
@@ -88,13 +86,13 @@ wpasupplicant
 iw
 rfkill
 wireless-regdb
-bluez
-blueman
+# bluez removed (disable by default; user can enable via systemctl)
+# blueman removed
 
 # --- audio / notifications ---------------------------------------------
 pulseaudio
 pulseaudio-utils
-pulseaudio-module-bluetooth
+# pulseaudio-module-bluetooth removed (no bluetooth by default)
 pavucontrol
 pasystray
 alsa-utils
@@ -138,14 +136,14 @@ libgl1-mesa-dri
 fwupd
 nvidia-detect
 firmware-linux-free
-firmware-linux-nonfree
+# firmware-linux-nonfree removed (large; install on demand)
 firmware-misc-nonfree
 firmware-iwlwifi
 firmware-realtek
 firmware-atheros
-firmware-brcm80211
-firmware-amd-graphics
-firmware-sof-signed
+# firmware-brcm80211 removed (large; install on demand)
+# firmware-amd-graphics removed (large; install on demand)
+# firmware-sof-signed removed (large; install on demand)
 intel-microcode
 amd64-microcode
 
