@@ -381,7 +381,7 @@ fi
 # Esta lista cobre: USB storage (usb-storage, uas, ehci/ohci/uhci/xhci),
 # sistemas de arquivos (isofs, iso9660, squashfs, overlay, vfat, fat),
 # NLS (nls_cp437, nls_ascii, nls_utf8) e SATA/ATA (ahci, libahci, ata_piix, sd_mod).
-MODULES_LIST="usbcore usb-common usb-storage uas ehci-hcd ehci-pci uhci-hcd ohci-hcd ohci-pci xhci-hcd xhci-pci isofs iso9660 squashfs overlay vfat fat nls_cp437 nls_ascii nls_utf8 ahci libahci ata_piix sd_mod"
+MODULES_LIST="usbcore usb-common usb-storage uas ehci-hcd ehci-pci uhci-hcd ohci-hcd ohci-pci xhci-hcd xhci-pci isofs iso9660 squashfs overlay vfat fat nls_cp437 nls_ascii nls_utf8 ahci libahci ata_piix sd_mod sr_mod"
 MODULES_CONF="$ROOTFS/etc/initramfs-tools/modules"
 : > "$MODULES_CONF"
 for mod in $MODULES_LIST; do

@@ -1,5 +1,5 @@
 {
-  "version": "1.1.3",
+  "version": "1.1.4",
   "codename": "Atom Optimized",
   "release_date": "2026-12-13",
   "channel": "stable",
@@ -29,7 +29,7 @@
     "ldlinux.c32 e todos os módulos .c32 do ISOLINUX copiados corretamente para isolinux/.",
     "Bootloader (grub.cfg e isolinux.cfg) verificado com boot=live components rootdelay=10 sem parâmetros errados; nomodeset no modo compatibilidade.",
     "Estrutura da ISO confirmada: /live/vmlinuz, /live/initrd.img, /live/filesystem.squashfs e .disk/.",
-    "Xorg, drivers de vídeo genéricos/antigos (xserver-xorg-video-intel, vesa, fbdev), LightDM com autologin do usuário live (azure) confirmados para abrir a área de trabalho sem tela preta.",
-    "Workflow do GitHub Actions atualizado com validação do initrd.img via lsinitramfs e da ISO via xorriso antes de publicar."
+    "Workflow do GitHub Actions atualizado com validação do initrd.img via lsinitramfs e da ISO via xorriso antes de publicar.",
+    "Correção v1.1.4: módulo sr_mod adicionado ao initramfs para suporte a boot de CD/DVD/ISO via sr drivers, eliminando falhas em mídia óptica legacy."
   ]
 }
