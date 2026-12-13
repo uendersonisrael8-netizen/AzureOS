@@ -102,6 +102,17 @@ log "Criando o sistema base Debian ${SUITE} ${DEB_ARCH}"
 rm -rf "$ROOTFS" "$ISODIR" "$OUTPUT" "$OUTPUT.sha256"
 mkdir -p "$BUILD"
 
+# chroot helper — defined early so cross-architecture builds can use it too.
+chroot_run() {
+  chroot "$ROOTFS" env \
+    DEBIAN_FRONTEND=noninteractive \
+    HOME=/root \
+    LC_ALL=C \
+    LANG=C \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    "$@"
+}
+
 # Cross-architecture debootstrap requires --foreign + second-stage via qemu-user-static
 if [ "$DEB_ARCH" = "$(dpkg --print-architecture)" ]; then
   debootstrap \
@@ -172,16 +183,6 @@ cat > "$ROOTFS/usr/sbin/policy-rc.d" <<'EOF'
 exit 101
 EOF
 chmod 0755 "$ROOTFS/usr/sbin/policy-rc.d"
-
-chroot_run() {
-  chroot "$ROOTFS" env \
-    DEBIAN_FRONTEND=noninteractive \
-    HOME=/root \
-    LC_ALL=C \
-    LANG=C \
-    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-    "$@"
-}
 
 log "Configurando o APT e arquiteturas (Wine 32 bits no amd64)"
 if [ "$DEB_ARCH" = "amd64" ]; then
