@@ -61,10 +61,20 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             debootstrap squashfs-tools xorriso mtools dosfstools \
             grub-common grub2-common grub-pc-bin grub-efi-amd64-bin grub-efi-ia32-bin \
-            isolinux syslinux-common syslinux-efi syslinux-utils \
-            imagemagick \
-            qemu-system-x86_64 qemu-system-i386 qemu-utils \
+- name: Instalar as ferramentas do host
+        run: |
+          sudo add-apt-repository universe -y
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends \
+            debootstrap squashfs-tools xorriso mtools dosfstools
+            grub-common grub2-common grub-pc-bin grub-efi-amd64-bin grub-efi-ia32-bin
+            isolinux syslinux-common syslinux-efi syslinux-utils
+            imagemagick
             zstd xz-utils curl ca-certificates
+            qemu-system-x86_64 qemu-system-i386 qemu-utils qemu-user-static
+
+          # workaround for: https://github.com/actions/virtual-environments/issues/1812
+          sudo rm -rf /var/lib/apt/lists/*
 
       - name: Compilar o ISO (amd64)
         env:
