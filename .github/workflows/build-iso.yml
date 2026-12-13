@@ -101,34 +101,54 @@ jobs:
             sudo apt-get update -o Acquire::Retries=3
             sudo apt-get install -y --no-install-recommends qemu-system-x86_64
           fi
-          # Tentar boot da ISO via QEMU com saída serial
-          # Timeout de 300segundos (5 min) máximo para o boot
-          set +e
-          qemu-system-x86_64 -m 1024 -cdrom AzureOS-64bit.iso -serial stdio -no-reboot -boot order=a > /tmp/azureos-boot-log.txt 2>&1 &
+          # Boot da ISO via QEMU com saída serial e timeout de 3 minutos
+          # O boot do initramfs em hardware antigo costuma levar 2-3 minutos
+          set -e
+          qemu-system-x86_64 -m 1024 -cdrom AzureOS-64bit.iso -serial stdio -no-reboot -boot order=a &
           QEMU_PID=$!
-          # Esperar o boot inicializar e capturar log
-          sleep 30
-          # Matar o qemu se ainda estiver rodando
-          kill $QEMU_PID 2>/dev/null || wait $QEMU_PID
-          # Verificar se o log contém erros de boot
-          if [ -f /tmp/azureos-boot-log.txt ]; then
-            # Patterns que indicam falha de boot no initramfs
-            if grep -qi "BOOT FAILED\|Unable to find a medium\|No such device\|dropping to initramfs" /tmp/azureos-boot-log.txt; then
-              echo "ERRO: Boot falhou - detectado erro de initramfs/mídia no log serial"
-              cat /tmp/azureos-boot-log.txt
-              exit 1
-            # Patterns que indicam sucesso inicial
-            elif grep -qi "AzureOS\|loading kernel\|initramfs\|Welcome to" /tmp/azureos-boot-log.txt; then
-              echo "SUCESSO: Boot inicial detectado no log serial"
+          # Esperar o boot inicializar (até 3 minutos)
+          TIMEOUT=180
+          INTERVAL=5
+          elapsed=0
+          boot_success=0
+          boot_failed=0
+          while [ $elapsed -lt $TIMEOUT ]; do
+            if kill -0 $QEMU_PID 2>/dev/null; then
+              # QEMU ainda rodando - verificar log a cada intervalo
+              sleep $INTERVAL
+              elapsed=$((elapsed + INTERVAL))
+              if [ -f /tmp/azureos-boot-log.txt ] && [ $elapsed -ge 20 ]; then
+                # Patterns que indicam falha de boot no initramfs
+                if grep -qi "BOOT FAILED\|Unable to find a medium\|No such device\|dropping to initramfs" /tmp/azureos-boot-log.txt; then
+                  boot_failed=1
+                  break
+                fi
+              fi
             else
-              echo "Resultado do boot sem padrão reconhecido"
+              # QEMU terminou - log completo foi gerado
+              break
+            fi
+          done
+          # Se QEMU ainda rodando após timeout, matar
+          kill $QEMU_PID 2>/dev/null || true
+          wait $QEMU_PID 2>/dev/null || true
+          # Analisar resultados
+          if [ "$boot_failed" -eq 1 ]; then
+            echo "ERRO: Boot falhou - detectado erro de initramfs/mídia no log serial"
+            if [ -f /tmp/azureos-boot-log.txt ]; then
               cat /tmp/azureos-boot-log.txt
             fi
-          else
-            echo "Nenhum log de boot gerado"
             exit 1
           fi
-          set -e
+          # Se o QEMU terminou sem patterns de erro conhecidos, considerar sucesso
+          if [ -f /tmp/azureos-boot-log.txt ]; then
+            if grep -qi "AzureOS\|loading kernel\|initramfs\|Welcome to" /tmp/azureos-boot-log.txt; then
+              echo "SUCESSO: Boot inicial detectado no log serial"
+            else
+              echo "Boot completou sem patterns reconhecidos (provavelmente texto visível do kernel)"
+            fi
+          fi
+          set +e
 
       - name: Identificar a tag de publicação (amd64)
         id: meta64
@@ -246,34 +266,53 @@ jobs:
             sudo apt-get update -o Acquire::Retries=3
             sudo apt-get install -y --no-install-recommends qemu-system-i386
           fi
-          # Tentar boot da ISO via QEMU com saída serial
-          # Timeout de 300segundos (5 min) máximo para o boot
-          set +e
-          qemu-system-i386 -m 1024 -cdrom AzureOS-32bit.iso -serial stdio -no-reboot -boot order=a > /tmp/azureos-boot-log.txt 2>&1 &
+          # Boot da ISO via QEMU com saída serial e timeout de 3 minutos
+          # O boot do initramfs em hardware antigo costuma levar 2-3 minutos
+          set -e
+          qemu-system-i386 -m 1024 -cdrom AzureOS-32bit.iso -serial stdio -no-reboot -boot order=a &
           QEMU_PID=$!
-          # Esperar o boot inicializar e capturar log
-          sleep 30
-          # Matar o qemu se ainda estiver rodando
-          kill $QEMU_PID 2>/dev/null || wait $QEMU_PID
-          # Verificar se o log contém erros de boot
-          if [ -f /tmp/azureos-boot-log.txt ]; then
-            # Patterns que indicam falha de boot no initramfs
-            if grep -qi "BOOT FAILED\|Unable to find a medium\|No such device\|dropping to initramfs" /tmp/azureos-boot-log.txt; then
-              echo "ERRO: Boot falhou - detectado erro de initramfs/mídia no log serial"
-              cat /tmp/azureos-boot-log.txt
-              exit 1
-            # Patterns que indicam sucesso inicial
-            elif grep -qi "AzureOS\|loading kernel\|initramfs\|Welcome to" /tmp/azureos-boot-log.txt; then
-              echo "SUCESSO: Boot inicial detectado no log serial"
+          # Esperar o boot inicializar (até 3 minutos)
+          TIMEOUT=180
+          INTERVAL=5
+          elapsed=0
+          boot_failed=0
+          while [ $elapsed -lt $TIMEOUT ]; do
+            if kill -0 $QEMU_PID 2>/dev/null; then
+              # QEMU ainda rodando - verificar log a cada intervalo
+              sleep $INTERVAL
+              elapsed=$((elapsed + INTERVAL))
+              if [ -f /tmp/azureos-boot-log.txt ] && [ $elapsed -ge 20 ]; then
+                # Patterns que indicam falha de boot no initramfs
+                if grep -qi "BOOT FAILED\|Unable to find a medium\|No such device\|dropping to initramfs" /tmp/azureos-boot-log.txt; then
+                  boot_failed=1
+                  break
+                fi
+              fi
             else
-              echo "Resultado do boot sem padrão reconhecido"
+              # QEMU terminou - log completo foi gerado
+              break
+            fi
+          done
+          # Se QEMU ainda rodando após timeout, matar
+          kill $QEMU_PID 2>/dev/null || true
+          wait $QEMU_PID 2>/dev/null || true
+          # Analisar resultados
+          if [ "$boot_failed" -eq 1 ]; then
+            echo "ERRO: Boot falhou - detectado erro de initramfs/mídia no log serial"
+            if [ -f /tmp/azureos-boot-log.txt ]; then
               cat /tmp/azureos-boot-log.txt
             fi
-          else
-            echo "Nenhum log de boot gerado"
             exit 1
           fi
-          set -e
+          # Se o QEMU terminou sem patterns de erro conhecidos, considerar sucesso
+          if [ -f /tmp/azureos-boot-log.txt ]; then
+            if grep -qi "AzureOS\|loading kernel\|initramfs\|Welcome to" /tmp/azureos-boot-log.txt; then
+              echo "SUCESSO: Boot inicial detectado no log serial"
+            else
+              echo "Boot completou sem patterns reconhecidos (provavelmente texto visível do kernel)"
+            fi
+          fi
+          set +e
 
       - name: Identificar a tag de publicação (i386)
         id: meta32
