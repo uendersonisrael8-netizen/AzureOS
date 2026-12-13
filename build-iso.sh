@@ -417,23 +417,19 @@ LABEL poweroff
 EOF
 
 # Copy ISOLINUX binaries
-cp /usr/lib/ISOLINUX/isolinux.bin "$ISODIR/isolinux/" 2>/dev/null || \
-  cp /usr/lib/syslinux/bios/isolinux.bin "$ISODIR/isolinux/"
-cp /usr/lib/ISOLINUX/menu.c32 "$ISODIR/isolinux/" 2>/dev/null || \
-  cp /usr/lib/syslinux/bios/menu.c32 "$ISODIR/isolinux/"
-cp /usr/lib/ISOLINUX/libcom32.c32 "$ISODIR/isolinux/" 2>/dev/null || \
-  cp /usr/lib/syslinux/bios/libcom32.c32 "$ISODIR/isolinux/"
-cp /usr/lib/ISOLINUX/libutil.c32 "$ISODIR/isolinux/" 2>/dev/null || \
-  cp /usr/lib/syslinux/bios/libutil.c32 "$ISODIR/isolinux/"
-cp /usr/lib/ISOLINUX/reboot.c32 "$ISODIR/isolinux/" 2>/dev/null || \
-  cp /usr/lib/syslinux/bios/reboot.c32 "$ISODIR/isolinux/"
-cp /usr/lib/ISOLINUX/poweroff.c32 "$ISODIR/isolinux/" 2>/dev/null || \
-  cp /usr/lib/syslinux/bios/poweroff.c32 "$ISODIR/isolinux/"
+# Copy ISOLINUX binaries for legacy BIOS boot (try multiple paths).
+# On Ubuntu/Debian, syslinux files may live under /usr/lib/ISOLINUX/ or
+# /usr/lib/syslinux/bios/ depending on the package version.
+for f in isolinux.bin menu.c32 libcom32.c32 libutil.c32 reboot.c32 poweroff.c32; do
+  cp "/usr/lib/ISOLINUX/$f" "$ISODIR/isolinux/" 2>/dev/null || \
+  cp "/usr/lib/syslinux/bios/$f" "$ISODIR/isolinux/" 2>/dev/null || \
+  cp "/usr/lib/syslinux/$f" "$ISODIR/isolinux/" 2>/dev/null || true
+done
 
 # Create a simple splash for ISOLINUX (reuse GRUB background if exists)
 if [ -f "$ISODIR/boot/grub/themes/azure/background.png" ]; then
   convert "$ISODIR/boot/grub/themes/azure/background.png" -resize 640x480! "$ISODIR/isolinux/splash.png" 2>/dev/null || \
-    cp "$ISODIR/boot/grub/themes/azure/background.png" "$ISODIR/isolinux/splash.png"
+    cp "$ISODIR/boot/grub/themes/azure/background.png" "$ISODIR/isolinux/splash.png" 2>/dev/null || true
 fi
 
 # UEFI boot support: copy GRUB EFI binaries
@@ -447,24 +443,50 @@ else
 fi
 cp "$ISODIR/boot/grub/grub.cfg" "$ISODIR/EFI/boot/grub.cfg" 2>/dev/null || true
 
-log "Gerando o ISO híbrido (BIOS Legacy via ISOLINUX + UEFI via GRUB + MBR hybrid)"
+# Find the isohdpfx.bin for hybrid MBR (may be under ISOLINUX or syslinux/bios)
+ISOHDPFX=""
+for cand in /usr/lib/ISOLINUX/isohdpfx.bin /usr/lib/syslinux/bios/isohdpfx.bin /usr/lib/syslinux/isohdpfx.bin; do
+  if [ -f "$cand" ]; then ISOHDPFX="$cand"; break; fi
+done
+if [ -z "$ISOHDPFX" ]; then
+  warn "isohdpfx.bin não encontrado; o ISO não será híbrido para USB."
+fi
+
+# Determine if ISOLINUX is available for BIOS Legacy boot
+USE_ISOLINUX=0
+if [ -f "$ISODIR/isolinux/isolinux.bin" ]; then
+  USE_ISOLINUX=1
+else
+  warn "isolinux.bin não encontrado; o ISO terá apenas boot UEFI (BIOS Legacy requer Syslinux)."
+fi
+
+log "Gerando o ISO (UEFI + BIOS Legacy via ISOLINUX se disponível)"
 # Use xorriso directly for full control over hybrid MBR + EFI
-xorriso -as mkisofs \
-  -o "$OUTPUT" \
-  -iso-level 3 \
-  -full-iso9660-filenames \
-  -volid "AZUREOS_${ISO_SUFFIX^^}" \
-  -eltorito-boot isolinux/isolinux.bin \
-  -eltorito-catalog isolinux/boot.cat \
-  -no-emul-boot -boot-load-size 4 -boot-info-table \
-  -eltorito-alt-boot \
-  -e EFI/boot/boot${DEB_ARCH}.efi \
-  -no-emul-boot -isohybrid-gpt-basdat \
-  -isohybrid-mbr /usr/lib/ISOLINUX/isohdpfx.bin \
-  "$ISODIR"
+XORRISO_ARGS=(
+  -o "$OUTPUT"
+  -iso-level 3
+  -full-iso9660-filenames
+  -volid "AZUREOS_${ISO_SUFFIX^^}"
+  -eltorito-alt-boot
+  -e EFI/boot/boot${DEB_ARCH}.efi
+  -no-emul-boot -isohybrid-gpt-basdat
+)
+if [ "$USE_ISOLINUX" -eq 1 ]; then
+  XORRISO_ARGS+=(
+    -eltorito-boot isolinux/isolinux.bin
+    -eltorito-catalog isolinux/boot.cat
+    -no-emul-boot -boot-load-size 4 -boot-info-table
+  )
+fi
+if [ -n "$ISOHDPFX" ]; then
+  XORRISO_ARGS+=(-isohybrid-mbr "$ISOHDPFX")
+fi
+xorriso -as mkisofs "${XORRISO_ARGS[@]}" "$ISODIR"
 
 # Make ISO hybrid-bootable on USB (isohybrid)
-isohybrid --uefi "$OUTPUT" 2>/dev/null || isohybrid "$OUTPUT"
+if [ -n "$ISOHDPFX" ]; then
+  isohybrid --uefi "$OUTPUT" 2>/dev/null || isohybrid "$OUTPUT" 2>/dev/null || true
+fi
 
 if [ ! -s "$OUTPUT" ]; then
   echo "build-iso.sh: o ISO não foi criado." >&2
