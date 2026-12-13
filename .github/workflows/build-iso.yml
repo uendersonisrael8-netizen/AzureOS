@@ -85,7 +85,13 @@ jobs:
           mkdir -p /tmp/azureos-initrd
           xorriso -osirrox on -indev AzureOS-64bit.iso -extract /live/initrd.img /tmp/azureos-initrd/initrd.img
           lsinitramfs /tmp/azureos-initrd/initrd.img | grep -E '/scripts/live|usb-storage|squashfs' || { echo "ERRO: initramfs não contém módulos esperados"; exit 1; }
-          xorriso -l -indev AzureOS-64bit.iso | grep -E '/live/vmlinuz|/live/initrd.img|/live/filesystem.squashfs|/\.disk/' || { echo "ERRO: ISO não contém arquivos esperados"; exit 1; }
+          sudo mkdir -p /mnt/azureos-iso
+          sudo mount -o loop AzureOS-64bit.iso /mnt/azureos-iso
+          test -f /mnt/azureos-iso/live/vmlinuz || { echo "ERRO: /live/vmlinuz ausente"; exit 1; }
+          test -f /mnt/azureos-iso/live/initrd.img || { echo "ERRO: /live/initrd.img ausente"; exit 1; }
+          test -f /mnt/azureos-iso/live/filesystem.squashfs || { echo "ERRO: /live/filesystem.squashfs ausente"; exit 1; }
+          test -f /mnt/azureos-iso/.disk/info || { echo "ERRO: /.disk/info ausente"; exit 1; }
+          sudo umount /mnt/azureos-iso
           echo "Validação OK: initramfs e ISO estruturados corretamente"
 
       - name: Identificar a tag de publicação (amd64)
@@ -184,7 +190,13 @@ jobs:
           mkdir -p /tmp/azureos-initrd
           xorriso -osirrox on -indev AzureOS-32bit.iso -extract /live/initrd.img /tmp/azureos-initrd/initrd.img
           lsinitramfs /tmp/azureos-initrd/initrd.img | grep -E '/scripts/live|usb-storage|squashfs' || { echo "ERRO: initramfs não contém módulos esperados"; exit 1; }
-          xorriso -l -indev AzureOS-32bit.iso | grep -E '/live/vmlinuz|/live/initrd.img|/live/filesystem.squashfs|/\.disk/' || { echo "ERRO: ISO não contém arquivos esperados"; exit 1; }
+          sudo mkdir -p /mnt/azureos-iso
+          sudo mount -o loop AzureOS-32bit.iso /mnt/azureos-iso
+          test -f /mnt/azureos-iso/live/vmlinuz || { echo "ERRO: /live/vmlinuz ausente"; exit 1; }
+          test -f /mnt/azureos-iso/live/initrd.img || { echo "ERRO: /live/initrd.img ausente"; exit 1; }
+          test -f /mnt/azureos-iso/live/filesystem.squashfs || { echo "ERRO: /live/filesystem.squashfs ausente"; exit 1; }
+          test -f /mnt/azureos-iso/.disk/info || { echo "ERRO: /.disk/info ausente"; exit 1; }
+          sudo umount /mnt/azureos-iso
           echo "Validação OK: initramfs e ISO estruturados corretamente"
 
       - name: Identificar a tag de publicação (i386)
