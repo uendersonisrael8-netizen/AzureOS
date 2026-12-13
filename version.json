@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.1.2",
   "codename": "Atom Optimized",
   "release_date": "2026-12-13",
   "channel": "stable",
@@ -22,6 +22,10 @@
     "Firefox ESR removido (muito pesado); Netsurf-GTK incluído (~30 MB RAM). GVFS/udisks2 removidos.",
     "Kernel otimizado: linux-image-cloud-amd64 (64-bit) e linux-image-686-pae (32-bit).",
     "sysctl hardening: vm.min_free_kbytes=16M, oom_kill_allocating_task=1.",
-    "Openbox autostart condicional: nm-applet, pasystray, blueman só iniciam se serviços ativos."
+    "Openbox autostart condicional: nm-applet, pasystray, blueman só iniciam se serviços ativos.",
+    "Correção crítica: initramfs com MODULES=most e módulos USB/armazenamento (usb-storage, ehci, ohci, uhci, xhci, sata, sd_mod, sr_mod, isofs, squashfs) para eliminar o erro 'Unable to find a medium containing a live file system'.",
+    "rootdelay=10 adicionado a todas as entradas de boot para aguardar detecção de USB 2.0 legacy antes da montagem.",
+    "Pasta .disk/info adicionada na raiz da ISO para o live-boot identificar corretamente o sistema ao vivo.",
+    "ldlinux.c32 e todos os módulos .c32 do ISOLINUX copiados corretamente para isolinux/."
   ]
 }

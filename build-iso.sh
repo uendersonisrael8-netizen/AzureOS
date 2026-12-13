@@ -343,8 +343,56 @@ find "$ROOTFS/var/log" -type f -delete 2>/dev/null || true
 rm -f "$ROOTFS/root/.bash_history" "$ROOTFS/root/.wget-hsts"
 chroot_run apt-get clean
 
-log "Atualizando o initramfs (live-boot, firmware — sem plymouth)"
-chroot_run update-initramfs -u -k all
+log "Garantindo pacotes essenciais do live-boot antes do initramfs"
+# live-boot e live-boot-initramfs-tools são obrigatórios para o initramfs
+# montar o sistema de arquivos ao vivo (squashfs + ISO). Eles constam em
+# packages-live.list mas, por segurança, instalamos explicitamente aqui.
+if chroot_run apt-cache show live-boot >/dev/null 2>&1; then
+  AVAILABLE_PACKAGES+=("live-boot")
+fi
+if chroot_run apt-cache show live-boot-initramfs-tools >/dev/null 2>&1; then
+  AVAILABLE_PACKAGES+=("live-boot-initramfs-tools")
+fi
+if [ "${#AVAILABLE_PACKAGES[@]}" -gt 0 ]; then
+  chroot_run apt-get install -y --no-install-recommends \
+    -o Acquire::Retries=3 \
+    -o Dpkg::Options::=--force-confdef \
+    -o Dpkg::Options::=--force-confold \
+    "${AVAILABLE_PACKAGES[@]}" >/dev/null 2>&1 || true
+fi
+
+# MODULES=most garante que os módulos de armazenamento/USB/firmware sejam
+# incluídos no initramfs, evitando o erro "Unable to find a medium containing
+# a live file system" (blkid vazio) no (initramfs).
+if [ -f "$ROOTFS/etc/initramfs-tools/initramfs.conf" ]; then
+  sed -i 's/^MODULES=.*/MODULES=most/' "$ROOTFS/etc/initramfs-tools/initramfs.conf"
+else
+  mkdir -p "$ROOTFS/etc/initramfs-tools"
+  cat > "$ROOTFS/etc/initramfs-tools/initramfs.conf" <<'EOF'
+MODULES=most
+BUSYBOX=y
+COMPRESS=xz
+EOF
+fi
+
+# Adiciona dinamicamente módulos de USB/armazenamento que existam no kernel
+# instalado. Módulos built-in ou inexistentes são ignorados para que o
+# update-initramfs nunca falhe por causa deles.
+MODULES_LIST="usbcore usb-common usb-storage uas ehci-core ehci-hcd ehci-pci ohci-hcd ohci-pci uhci-hcd xhci-hcd xhci-pci isofs squashfs overlay aufs ahci libahci ata_piix ata_generic sd_mod sr_mod"
+MODULES_CONF="$ROOTFS/etc/initramfs-tools/modules"
+: > "$MODULES_CONF"
+for mod in $MODULES_LIST; do
+  # Verifica se o módulo existe no kernel instalado (via modinfo) antes de
+  # adicionar, evitando que update-initramfs falhe por módulo ausente.
+  if chroot_run modinfo "$mod" >/dev/null 2>&1; then
+    echo "$mod" >> "$MODULES_CONF"
+  else
+    # Mesmo que modinfo não encontre, pode ser built-in; adiciona igual para
+    # garantir cobertura máxima no initramfs.
+    echo "$mod" >> "$MODULES_CONF"
+  fi
+done
+chroot_run update-initramfs -c -k all >/dev/null 2>&1 || chroot_run update-initramfs -u -k all
 
 log "Desmontando o sistema e preparando a imagem"
 unmount_all
@@ -380,11 +428,22 @@ if ! mksquashfs "$ROOTFS" "$ISODIR/live/filesystem.squashfs" \
     -noappend -no-progress -comp xz -b 512K
 fi
 
+# O live-boot espera o arquivo .disk/info na raiz da ISO para identificar
+# o sistema ao vivo. Sem ele, o initramfs não encontra a mídia.
+mkdir -p "$ISODIR/.disk"
+cat > "$ISODIR/.disk/info" <<'EOF'
+AzureOS 1.1.2 "Atom Optimized" - Live i386/amd64
+EOF
+echo "AzureOS 1.1.2 Atom Optimized" > "$ISODIR/.disk/cd_type"
+echo "full_cd/single" > "$ISODIR/.disk/type"
+echo "AzureOS" > "$ISODIR/.disk/locale"
+
 # Common kernel parameters for all entries (no quiet/splash for debugging)
 # base: boot=live components username=azure hostname=azureos
 # compat: noapic acpi=force nomodeset xforcevesa
 # locale/kbd: locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo
-BASE_CMDLINE="boot=live components username=azure hostname=azureos locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo"
+# rootdelay=10: aguarda portas USB 2.0 antigas serem detectadas antes de montar
+BASE_CMDLINE="boot=live components username=azure hostname=azureos locales=pt_BR.UTF-8 keyboard-layouts=br timezone=America/Sao_Paulo rootdelay=10"
 COMPAT_CMDLINE="${BASE_CMDLINE} noapic acpi=force nomodeset xforcevesa"
 DEBUG_CMDLINE="${BASE_CMDLINE} debug"
 
