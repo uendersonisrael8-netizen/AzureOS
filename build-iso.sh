@@ -71,7 +71,7 @@ trap cleanup EXIT
 log "Verificando as ferramentas do host"
 HOST_DEPS=(
   debootstrap squashfs-tools xorriso mtools dosfstools
-  grub-common grub2-common grub-pc-bin grub-efi-amd64-bin
+  grub-common grub2-common grub-pc-bin grub-efi-amd64-bin grub-efi-ia32-bin
   isolinux syslinux-common syslinux-efi syslinux-utils
   imagemagick
   zstd xz-utils curl ca-certificates

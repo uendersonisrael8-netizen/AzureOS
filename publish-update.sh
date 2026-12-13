@@ -149,9 +149,11 @@ CHECKSUM=""
 BUILD_INFO=""
 if [ -n "$ISO" ]; then
   [ -f "$ISO" ] || die "ISO não encontrado: $ISO"
-  if [ "$(basename "$ISO")" != "AzureOS-64bit.iso" ]; then
-    die "o ISO precisa se chamar AzureOS-64bit.iso para ser publicado como releases/latest/download/AzureOS-64bit.iso"
-  fi
+  ISO_BASENAME=$(basename "$ISO")
+  case "$ISO_BASENAME" in
+    AzureOS-64bit.iso|AzureOS-32bit.iso) ;;
+    *) die "o ISO precisa se chamar AzureOS-64bit.iso ou AzureOS-32bit.iso para ser publicado como releases/latest/download/" ;;
+  esac
   log "Calculando o SHA-256 do ISO"
   ISO_DIR=$(CDPATH= cd -- "$(dirname -- "$ISO")" && pwd)
   ISO="$ISO_DIR/$(basename "$ISO")"
