@@ -47,7 +47,7 @@ FINISHED=0
 unmount_all() {
   set +e
   local mountpoint
-  for ((i=${#MOUNTS[@]}-1; i>=0; i--)); do
+  for ((i=${#MOUNTS[@]}-1; i>=0; i--); do
     mountpoint=${MOUNTS[i]}
     umount -R "$mountpoint" >/dev/null 2>&1
     if mountpoint -q "$mountpoint"; then
@@ -343,22 +343,15 @@ rm -f "$ROOTFS/root/.bash_history" "$ROOTFS/root/.wget-hsts"
 chroot_run apt-get clean
 
 # ============================================================
-# INÍCIO: CORREÇÃO DO INITRAMFS PARA BLKID/VÁZIO
+# INÍCIO: CORREÇÃO DO INITRAMFS - GARANTIR MÓDULOS STORAGE
 # ============================================================
-log "Configurando initramfs para módulos de storage e blkid garantidos"
+log "Configurando initramfs - MÓDULOS CRÍTICOS DE STORAGE"
 
-# MODULES=most garante que os módulos de armazenamento/USB/firmware sejam
-# incluídos no initramfs, evitando o erro "Unable to find a medium containing
-# a live file system" (blkid vazio) no (initramfs).
-# Abordagem definitiva: garantimos que MODULES=most esteja configurado,
-# adicionamos módulos críticos ao /etc/initramfs-tools/modules E definimos
-# o MODDIR no initramfs.conf para que o update-initramfs saiba onde
-# encontrar os arquivos .ko do kernel instalado no chroot.
-
+# Etapa 1: Configurar MODULES=most no initramfs.conf
 if [ -f "$ROOTFS/etc/initramfs-tools/initramfs.conf" ]; then
   sed -i 's/^MODULES=.*/MODULES=most/' "$ROOTFS/etc/initramfs-tools/initramfs.conf"
 else
-  mkdir -p "$ROOTFS/etc/initramfs-tools"
+  mkdir -p "$ROOTFS/etc/initramf-tools"
   cat > "$ROOTFS/etc/initramfs-tools/initramfs.conf" <<'EOF'
 MODULES=most
 BUSYBOX=y
@@ -366,10 +359,8 @@ COMPRESS=xz
 EOF
 fi
 
-# Módulos CRÍTICOS de armazenamento que DEVEM estar no initramfs para que
-# o blkid consiga detectar dispositivos /dev/sd* e discos SATA/IDE.
-# Esses módulos são adicionados ao arquivo /etc/initramfs-tools/modules
-# E o MODDIR é definido para que o initramfs saiba onde os .ko estão.
+# Etapa 2: Adicionar módulos críticos ao /etc/initramfs-tools/modules
+# Esses módulos são OBRIGATÓRIOS para o blkid detectar dispositivos
 CRITICAL_MODULES="usbcore usb-common usb-storage uas ehci-hcd ehci-pci \
 uhci-hcd ohci-hcd ohci-pci xhci-hcd xhci-pci isofs iso9660 squashfs \
 overlay vfat fat nls_cp437 nls_ascii nls_utf8 ahci libahci ata_piix sd_mod \
@@ -378,59 +369,74 @@ sr_mod"
 MODULES_CONF="$ROOTFS/etc/initramfs-tools/modules"
 : > "$MODULES_CONF"
 
-# Adiciona módulos críticos primeiro (sempre, independente do modinfo)
 for mod in $CRITICAL_MODULES; do
   echo "$mod" >> "$MODULES_CONF"
 done
 
-# Garante que o MODDIR esteja configurado no initramfs.conf para que
-# o update-initramfs encontre os .ko na pasta correta do kernel
+# Etapa 3: Definir MODDIR no initramfs.conf para que o update-initramfs saiba
+# onde encontrar os .ko do kernel instalado no chroot
 KERNEL_VER=$(chroot_run uname -r 2>/dev/null || echo "")
 if [ -n "$KERNEL_VER" ]; then
   echo "MODDIR=$ROOTFS/lib/modules/$KERNEL_VER" >> "$ROOTFS/etc/initramfs-tools/initramfs.conf"
 fi
 
-log "Verificando existência de arquivos .ko do kernel no chroot - etapa CRUCIAL"
-# Verifica se a pasta do kernel com .ko existe - isso é CRUCIAL para o
-# update-initramfs conseguir gerar um initrd.img funcional
+# Etapa 4: Executar depmod -a no chroot para gerar o mapa de módulos .ko
+note "Executando depmod -a para kernel $KERNEL_VER"
+chroot_run depmod -a "$KERNEL_VER" 2>&1 || note "Aviso: depmod encontrou problemas"
+
+# Etapa 5: Verificar se a pasta do kernel tem .ko - isso é CRUCIAL
 if [ -n "$KERNEL_VER" ] && [ -d "$ROOTFS/lib/modules/$KERNEL_VER" ]; then
   KO_COUNT=$(chroot_run find "$ROOTFS/lib/modules/$KERNEL_VER/kernel/drivers" -name '*.ko' 2>/dev/null | wc -l)
-  note "Encontrados $KO_COUNT arquivos .ko na pasta do kernel $KERNEL_VER"
-  # Se não existir nenhum .ko, tenta gerar os módulos do kernel no chroot
+  note "Pasta do kernel $KERNEL_VER: $KO_COUNT arquivos .ko encontrados"
+  
+  # Se não houver .ko, tentar gerá-los
   if [ "$KO_COUNT" -eq 0 ]; then
-    note "Nenhum .ko encontrado - executando depmod -a no chroot"
-    chroot_run depmod -a "$KERNEL_VER" 2>/dev/null || true
-    KO_COUNT=$(chroot_run find "$ROOTFS/lib/modules/$KERNEL_VER/kernel/drivers" -name '*.ko' 2>/dev/null | wc -l)
-    note "Após depmod: $KO_COUNT arquivos .ko encontrados"
-    # Se ainda assim não houver .ko, tentar regenerar os módulos do kernel
-    if [ "$KO_COUNT" -eq 0 ]; then
-      note "Ainda sem .ko - tentando mknod/Modules.scripts para kernel $KERNEL_VER"
-      chroot_run find /lib/modules/$KERNEL_VER -name 'build' -exec chroot_run make M=/lib/modules/$KERNEL_VER modules 2>/dev/null || note "make modules também falhou"
-      KO_COUNT=$(chroot_run find "$ROOTFS/lib/modules/$KERNEL_VER/kernel/drivers" -name '*.ko' 2>/dev/null | wc -l)
-      note "Após make modules: $KO_COUNT arquivos .ko encontrados"
+    note "Nenhum .ko encontrado - tentando gerar módulos do kernel..."
+    # Tentar gerar módulos usando make modules_install se houver source
+    if [ -f "$ROOTFS/lib/modules/$KERNEL_VER/build/Module.symvers" ] 2>/dev/null; then
+      note "Encontrado source do kernel - tentando make modules"
+      chroot_run make modules_install 2>/dev/null || note "make modules_install falhou"
+    else
+      note "Não há source do kernel - tentando depmod avançado"
+      # Listar o que há na pasta
+      chroot_run find "$ROOTFS/lib/modules/$KERNEL_VER" -type f 2>/dev/null | head -20 || note "Nenhum arquivo na pasta de módulos"
+      # Tentar regenerar com modinfo
+      chroot_run modprobe --show-depends usb-storage 2>/dev/null || note "modprobe também não encontrou usb-storage"
     fi
+    
+    # Verificar novamente após tentar gerar
+    KO_COUNT_AFTER=$(chroot_run find "$ROOTFS/lib/modules/$KERNEL_VER/kernel/drivers" -name '*.ko' 2>/dev/null | wc -l)
+    note "Após tentativa de geração: $KO_COUNT_AFTER arquivos .ko"
   fi
-else
-  note "Aviso: Pasta do kernel $KERNEL_VER não encontrada no chroot"
 fi
 
-log "Gerando initramfs com módulos de armazenamento críticos"
-# Remove initramfs antigo para forçar nova geração
+# Etapa 6: Executar update-initramfs para gerar o initrd.img
+log "Gerando initrd.img com módulos de storage críticos"
 rm -f "$ROOTFS/boot/initrd.img-*" 2>/dev/null || true
-# Executa update-initramfs -u (update) para atualizar o initrd.img existente
-# Isso garante que reflita as configurações atuais de MODULES e MODDIR
-chroot_run update-initramfs -u -k all 2>&1 || {
-  # Se -u falhar, tenta -c
-  chroot_run update-initramfs -c -k all 2>&1 || true
-}
+chroot_run update-initramfs -u -k all 2>&1 || chroot_run update-initramfs -c -k all 2>&1 || true
 
-# Verifica se o initrd.img foi gerado corretamente
+# Etapa 7: Verificar se o initrd.img foi gerado e contém módulos
 INITRD=$(find "$ROOTFS/boot" -maxdepth 1 -name 'initrd.img-*' | sort -V | tail -n 1)
 if [ -z "$INITRD" ] || [ ! -s "$INITRD" ]; then
   echo "build-iso.sh: initramfs não gerado em $ROOTFS/boot" >&2
   exit 1
 fi
 note "initramfs gerado: $(basename "$INITRD")"
+
+# Etapa 8: Verificar o conteúdo do initrd.img - ele contém os módulos necessários?
+note "Verificando conteúdo do initrd.img para módulos de storage"
+INITRD_MODULES=$(chroot_run zcat "$INITRD" 2>/dev/null | grep -c 'modules.dep' || echo "0")
+note "O initrd.img tem $INITRD_MODULES referências de módulos.dep"
+
+# Etapa 9: Verificar módulos específicos no initrd
+for mod in usb-storage sr_mod ahci libahci; do
+  if chroot_run zcat "$INITRD" 2>/dev/null | grep -q "$mod"; then
+    note "Módulo $mod: PRESENTE no initrd.img"
+  else
+    note "Módulo $mod: AUSente no initrd.img - isso causará falha de boot!"
+  fi
+done
+
 # ============================================================
 # FIM: CORREÇÃO DO INITRAMFS
 # ============================================================
