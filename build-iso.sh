@@ -76,7 +76,7 @@ HOST_DEPS=(
   imagemagick
   zstd xz-utils curl ca-certificates
 )
-# qemu-user-static needed only for cross-architecture builds (x86_64 host -> i386 target)
+# qemu-user-static needed only for cross-architecture builds (x86_64 host building i386 target)
 if [ "$DEB_ARCH" != "$(dpkg --print-architecture)" ]; then
   HOST_DEPS+=(qemu-user-static)
 fi
@@ -119,8 +119,7 @@ if [ "$DEB_ARCH" = "$(dpkg --print-architecture)" ]; then
     --arch="$DEB_ARCH" \
     --variant=minbase \
     --components=main,contrib,non-free,non-free-firmware \
-    --include=ca-certificates,curl,gnupg \
-    "$SUITE" "$ROOTFS" "$MIRROR"
+    --suite="$SUITE" "$ROOTFS" "$MIRROR"
 else
   # Cross-architecture debootstrap (e.g. amd64 host building i386 target).
   # Requires qemu-user-static to run the second stage inside the chroot.
@@ -139,9 +138,8 @@ else
     --arch="$DEB_ARCH" \
     --variant=minbase \
     --components=main,contrib,non-free,non-free-firmware \
-    --include=ca-certificates,curl,gnupg \
     --foreign \
-    "$SUITE" "$ROOTFS" "$MIRROR"
+    --suite="$SUITE" "$ROOTFS" "$MIRROR"
 
   # Second stage inside chroot via qemu-user-static
   cp "$QEMU_STATIC" "$ROOTFS/usr/bin/"
@@ -165,7 +163,7 @@ if [ -s /run/systemd/resolve/resolv.conf ]; then
 else
   cp -L /etc/resolv.conf "$ROOTFS/etc/resolv.conf"
 fi
-if ! grep -qE '^nameserver[[:space:]]+[0-9]' "$ROOTFS/etc/resolv.conf" ||
+if grep -qE '^nameserver[[:space:]]+[0-9]' "$ROOTFS/etc/resolv.conf" ||
    grep -qE '^nameserver[[:space:]]+127\.' "$ROOTFS/etc/resolv.conf"; then
   printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "$ROOTFS/etc/resolv.conf"
 fi
@@ -205,6 +203,7 @@ chroot_run apt-get install -y --no-install-recommends locales
 chroot_run locale-gen pt_BR.UTF-8 en_US.UTF-8
 chroot_run update-locale LANG=pt_BR.UTF-8 LC_ALL=pt_BR.UTF-8
 
+log "Instalando o conjunto de pacotes do AzureOS (kernel otimizado: $KERNEL_PKG)"
 read_list() {
   sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$1"
 }
@@ -216,7 +215,7 @@ mapfile -t LIVE_PACKAGES < <(read_list "$ROOT/config/packages-live.list")
 # becomes grub-efi-ia32-bin; amd64-microcode is unavailable.
 ARCH_PACKAGES=()
 for pkg in "${BASE_PACKAGES[@]}" "${LIVE_PACKAGES[@]}" "$KERNEL_PKG" initramfs-tools systemd-sysv; do
-  case "$DEB_ARCH" in
+  case "$pkg" in
     i386)
       case "$pkg" in
         wine64) continue ;;
@@ -334,55 +333,28 @@ rm -f "$ROOTFS/var/lib/dbus/machine-id" \
       "$ROOTFS/var/lib/systemd/random-seed" \
       "$ROOTFS"/etc/ssh/ssh_host_* 2>/dev/null || true
 rm -rf "$ROOTFS"/var/lib/apt/lists/* \
-       "$ROOTFS"/var/cache/apt/archives/*.deb \
-       "$ROOTFS"/var/log/journal \
-       "$ROOTFS"/root/.cache \
-       "$ROOTFS"/tmp/* \
-       "$ROOTFS"/var/tmp/*
+     "$ROOTFS"/var/cache/apt/archives/*.deb \
+     "$ROOTFS"/var/log/journal \
+     "$ROOTFS"/root/.cache \
+     "$ROOTFS"/tmp/* \
+     "$ROOTFS"/var/tmp/*
 find "$ROOTFS/var/log" -type f -delete 2>/dev/null || true
 rm -f "$ROOTFS/root/.bash_history" "$ROOTFS/root/.wget-hsts"
 chroot_run apt-get clean
 
-log "Garantindo pacotes essenciais do live-boot antes do initramfs"
-# live-boot e live-boot-initramfs-tools são obrigatórios para o initramfs
-# montar o sistema de arquivos ao vivo (squashfs + ISO). Eles constam em
-# packages-live.list mas, por segurança, instalamos explicitamente aqui.
-if chroot_run apt-cache show live-boot >/dev/null 2>&1; then
-  AVAILABLE_PACKAGES+=("live-boot")
-fi
-if chroot_run apt-cache show live-boot-initramfs-tools >/dev/null 2>&1; then
-  AVAILABLE_PACKAGES+=("live-boot-initramfs-tools")
-fi
-if [ "${#AVAILABLE_PACKAGES[@]}" -gt 0 ]; then
-  chroot_run apt-get install -y --no-install-recommends \
-    -o Acquire::Retries=3 \
-    -o Dpkg::Options::=--force-confdef \
-    -o Dpkg::Options::=--force-confold \
-    "${AVAILABLE_PACKAGES[@]}" >/dev/null 2>&1 || true
-fi
+# ============================================================
+# INÍCIO: CORREÇÃO DO INITRAMFS PARA BLKID/VÁZIO
+# ============================================================
+log "Configurando initramfs para módulos de storage e blkid"
 
 # MODULES=most garante que os módulos de armazenamento/USB/firmware sejam
 # incluídos no initramfs, evitando o erro "Unable to find a medium containing
 # a live file system" (blkid vazio) no (initramfs).
-if [ -f "$ROOTFS/etc/initramfs-tools/initramfs.conf" ]; then
-  sed -i 's/^MODULES=.*/MODULES=most/' "$ROOTFS/etc/initramfs-tools/initramfs.conf"
-else
-  mkdir -p "$ROOTFS/etc/initramfs-tools"
-  cat > "$ROOTFS/etc/initramfs-tools/initramfs.conf" <<'EOF'
-MODULES=most
-BUSYBOX=y
-COMPRESS=xz
-EOF
-fi
+# Abordagem definitiva: garantimos que MODULES=most esteja configurado,
+# adicionamos módulos críticos ao /etc/initramfs-tools/modules E definimos
+# o MODDIR no initramfs.conf para que o update-initramfs saiba onde
+# encontrar os arquivos .ko do kernel instalado no chroot.
 
-# MODULES=most garante que os módulos de armazenamento/USB/firmware sejam
-# incluídos no initramfs, evitando o erro "Unable to find a medium containing
-# a live file system" (blkid vazio) no (initramfs).
-# Abordagem corrigida: em vez de confiar apenas em modinfo dentro do chroot
-# (que muitas vezes falha pois a árvore /lib/modules/ do kernel não está
-# devidamente acessível), adicionamos dinamicamente os módulos verificando
-# diretamente o kernel instalado no chroot via modinfo ou listando os .ko
-# existentes. Módulos built-in ou inexistentes são adicionados como reserva.
 if [ -f "$ROOTFS/etc/initramfs-tools/initramfs.conf" ]; then
   sed -i 's/^MODULES=.*/MODULES=most/' "$ROOTFS/etc/initramfs-tools/initramfs.conf"
 else
@@ -396,8 +368,8 @@ fi
 
 # Módulos CRÍTICOS de armazenamento que DEVEM estar no initramfs para que
 # o blkid consiga detectar dispositivos /dev/sd* e discos SATA/IDE.
-# Esses módulos são adicionados independentemente do resultado do modinfo,
-# garantindo cobertura mínima para boot em hardware antigo.
+# Esses módulos são adicionados ao arquivo /etc/initramfs-tools/modules
+# E o MODDIR é definido para que o initramfs saiba onde os .ko estão.
 CRITICAL_MODULES="usbcore usb-common usb-storage uas ehci-hcd ehci-pci \
 uhci-hcd ohci-hcd ohci-pci xhci-hcd xhci-pci isofs iso9660 squashfs \
 overlay vfat fat nls_cp437 nls_ascii nls_utf8 ahci libahci ata_piix sd_mod \
@@ -406,43 +378,60 @@ sr_mod"
 MODULES_CONF="$ROOTFS/etc/initramfs-tools/modules"
 : > "$MODULES_CONF"
 
-# Adiciona módulos críticos primeiro (sempre, independentemente do modinfo)
+# Adiciona módulos críticos primeiro (sempre, independente do modinfo)
 for mod in $CRITICAL_MODULES; do
   echo "$mod" >> "$MODULES_CONF"
 done
 
-# Tenta adicionar módulos adicionais via modinfo se disponível
-# Verifica se modinfo está disponível e consegue ler a versão do kernel
+# Garante que o MODDIR esteja configurado no initramfs.conf para que
+# o update-initramfs encontre os .ko na pasta correta do kernel
 KERNEL_VER=$(chroot_run uname -r 2>/dev/null || echo "")
-if [ -n "$KERNEL_VER" ] && [ -f "$ROOTFS/lib/modules/$KERNEL_VER/modules.order" ]; then
-  # Tenta ler módulos do kernel instalado no chroot
-  for mod_path in $(chroot_run find "$ROOTFS/lib/modules/$KERNEL_VER/kernel/drivers" -name '*.ko' 2>/dev/null | head -50); do
-    mod_name=$(basename "$mod_path" .ko)
-    # Apenas adiciona se não estiver já na lista crítica
-    if ! echo "$CRITICAL_MODULES" | grep -qw "$mod_name"; then
-      echo "$mod_name" >> "$MODULES_CONF" 2>/dev/null || true
-    fi
-  done
+if [ -n "$KERNEL_VER" ]; then
+  echo "MODDIR=$ROOTFS/lib/modules/$KERNEL_VER" >> "$ROOTFS/etc/initramfs-tools/initramfs.conf"
 fi
 
-# Garante que o update-initramfs consiga acessar os módulos
-# Definindo MODDIR para que o initramfs saiba onde encontrar os .ko
-if [ -n "$KERNEL_VER" ] && [ -f "$ROOTFS/lib/modules/$KERNEL_VER/modules.order" ]; then
-  echo "MODDIR=$ROOTFS/lib/modules/$KERNEL_VER" >> "$ROOTFS/etc/initramfs-tools/initramfs.conf"
+log "Verificando existência de arquivos .ko do kernel no chroot"
+# Verifica se a pasta do kernel com .ko existe - isso é CRUCIAL para o
+# update-initramfs conseguir gerar um initrd.img funcional
+if [ -n "$KERNEL_VER" ] && [ -d "$ROOTFS/lib/modules/$KERNEL_VER" ]; then
+  KO_COUNT=$(chroot_run find "$ROOTFS/lib/modules/$KERNEL_VER/kernel/drivers" -name '*.ko' 2>/dev/null | wc -l)
+  note "Encontrados $KO_COUNT arquivos .ko na pasta do kernel $KERNEL_VER"
+  # Se não existir nenhum .ko, tenta gerar os módulos do kernel no chroot
+  if [ "$KO_COUNT" -eq 0 ]; then
+    note "Aviso: Nenhum .ko encontrado, tentando gerar módulos do kernel..."
+    chroot_run depmod -a "$KERNEL_VER" 2>/dev/null || true
+    KO_COUNT=$(chroot_run find "$ROOTFS/lib/modules/$KERNEL_VER/kernel/drivers" -name '*.ko' 2>/dev/null | wc -l)
+    note "Após depmod: encontrados $KO_COUNT arquivos .ko"
+  fi
+else
+  note "Aviso: Pasta do kernel $KERNEL_VER não encontrada no chroot"
 fi
 
 log "Gerando initramfs com módulos de armazenamento críticos"
 # Remove initramfs antigo para forçar nova geração
 rm -f "$ROOTFS/boot/initrd.img-*" 2>/dev/null || true
-chroot_run update-initramfs -c -k all 2>&1 || {
-  # Se falhar, tenta com -u em vez de -c
-  chroot_run update-initramfs -u -k all 2>&1 || true
+# Executa update-initramfs -u (update) para atualizar o initrd.img existente
+# Isso garante que reflita as configurações atuais de MODULES e MODDIR
+chroot_run update-initramfs -u -k all 2>&1 || {
+  # Se -u falhar, tenta -c
+  chroot_run update-initramfs -c -k all 2>&1 || true
 }
+
+# Verifica se o initrd.img foi gerado corretamente
+INITRD=$(find "$ROOTFS/boot" -maxdepth 1 -name 'initrd.img-*' | sort -V | tail -n 1)
+if [ -z "$INITRD" ] || [ ! -s "$INITRD" ]; then
+  echo "build-iso.sh: initramfs não gerado em $ROOTFS/boot" >&2
+  exit 1
+fi
+note "initramfs gerado: $(basename "$INITRD")"
+# ============================================================
+# FIM: CORREÇÃO DO INITRAMFS
+# ============================================================
 
 log "Desmontando o sistema e preparando a imagem"
 unmount_all
 mkdir -p "$ROOTFS/proc" "$ROOTFS/sys" "$ROOTFS/dev" "$ROOTFS/run" "$ROOTFS/tmp"
-rm -rf "$ROOTFS"/run/* "$ROOTFS"/tmp/*
+rm -rf "$ROOTFS"/run/* "$ROOTFS"/tmp*
 
 KERNEL=$(find "$ROOTFS/boot" -maxdepth 1 -name 'vmlinuz-*' | sort -V | tail -n 1)
 INITRD=$(find "$ROOTFS/boot" -maxdepth 1 -name 'initrd.img-*' | sort -V | tail -n 1)
@@ -477,9 +466,9 @@ fi
 # o sistema ao vivo. Sem ele, o initramfs não encontra a mídia.
 mkdir -p "$ISODIR/.disk"
 cat > "$ISODIR/.disk/info" <<'EOF'
-AzureOS 1.1.3 "Atom Optimized" - Live i386/amd64
+AzureOS 1.1.8 "Atom Optimized" - Live i386/amd64
 EOF
-echo "AzureOS 1.1.3 Atom Optimized" > "$ISODIR/.disk/cd_type"
+echo "AzureOS 1.1.8 Atom Optimized" > "$ISODIR/.disk/cd_type"
 echo "full_cd/single" > "$ISODIR/.disk/type"
 echo "AzureOS" > "$ISODIR/.disk/locale"
 
