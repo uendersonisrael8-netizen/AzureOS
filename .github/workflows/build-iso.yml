@@ -63,6 +63,7 @@ jobs:
             grub-common grub2-common grub-pc-bin grub-efi-amd64-bin grub-efi-ia32-bin \
             isolinux syslinux-common syslinux-efi syslinux-utils \
             imagemagick \
+            qemu qemu-system-x86_64 qemu-system-i386 qemu-utils \
             zstd xz-utils curl ca-certificates
 
       - name: Compilar o ISO (amd64)
@@ -96,11 +97,6 @@ jobs:
 
       - name: Testar boot via QEMU (amd64)
         run: |
-          # Instalar qemu se não estiver presente
-          if ! command -v qemu-system-x86_64 &>/dev/null; then
-            sudo apt-get update -o Acquire::Retries=3
-            sudo apt-get install -y --no-install-recommends qemu-system-x86_64
-          fi
           # Boot da ISO via QEMU com saída serial e timeout de 3 minutos
           # O boot do initramfs em hardware antigo costuma levar 2-3 minutos
           set -e
@@ -110,7 +106,6 @@ jobs:
           TIMEOUT=180
           INTERVAL=5
           elapsed=0
-          boot_success=0
           boot_failed=0
           while [ $elapsed -lt $TIMEOUT ]; do
             if kill -0 $QEMU_PID 2>/dev/null; then
@@ -219,7 +214,7 @@ jobs:
           sudo apt-get clean
           df -h /
 
-      - name: Instalar ferramentas do host (inclui qemu-user-static para cross-build)
+      - name: Instalar ferramentas do host (inclui qemu para cross-build)
         run: |
           sudo apt-get update -o Acquire::Retries=3
           sudo apt-get install -y --no-install-recommends \
@@ -227,6 +222,7 @@ jobs:
             grub-common grub2-common grub-pc-bin grub-efi-amd64-bin grub-efi-ia32-bin \
             isolinux syslinux-common syslinux-efi syslinux-utils \
             imagemagick \
+            qemu qemu-system-x86_64 qemu-system-i386 qemu-utils \
             qemu-user-static \
             zstd xz-utils curl ca-certificates
 
@@ -261,11 +257,6 @@ jobs:
 
       - name: Testar boot via QEMU (i386)
         run: |
-          # Instalar qemu se não estiver presente
-          if ! command -v qemu-system-i386 &>/dev/null; then
-            sudo apt-get update -o Acquire::Retries=3
-            sudo apt-get install -y --no-install-recommends qemu-system-i386
-          fi
           # Boot da ISO via QEMU com saída serial e timeout de 3 minutos
           # O boot do initramfs em hardware antigo costuma levar 2-3 minutos
           set -e

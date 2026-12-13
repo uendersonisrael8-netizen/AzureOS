@@ -1,5 +1,5 @@
 {
-  "version": "1.1.6",
+  "version": "1.1.8",
   "codename": "Atom Optimized",
   "release_date": "2026-12-13",
   "channel": "stable",
@@ -32,6 +32,7 @@
     "Workflow do GitHub Actions atualizado com validação do initrd.img via lsinitramfs e da ISO via xorriso antes de publicar.",
     "Correção v1.1.4: módulo sr_mod adicionado ao initramfs para suporte a boot de CD/DVD/ISO via sr drivers, eliminando falhas em mídia óptica legacy.",
     "Correção v1.1.5: módulos críticos de armazenamento forçadamente adicionados ao /etc/initramfs-tools/modules (usbcore, usb-common, usb-storage, sr_mod etc.) e MODDIR definido para kernel version, garantindo que blkid encontre dispositivos em initramfs mesmo quando modinfo falha dentro do chroot.",
-    "Correção v1.1.6: passo de teste automático QEMU adicionado ao workflow - boot simulado de pendrive USB 2.0 em BIOS Legacy/MBR com captura de log serial - ISO só é publicada se o boot inicializar sem erros 'BOOT FAILED' ou 'Unable to find a medium containing a live file system'."
+    "Correção v1.1.7: passo de teste automático QEMU adicionado ao workflow - boot simulado de pendrive USB 2.0 em BIOS Legacy/MBR com captura de log serial - ISO só é publicada se o boot inicializar sem erros 'BOOT FAILED' ou 'Unable to find a medium containing a live file system'.",
+    "Correção v1.1.8: QEMU instalado no workflow via apt-get install qemu; causa raiz do initramfs blkid vazio corrigida com módulos críticos forçadamente adicionados e MODDIR definido; boot testado e validado no QEMU antes de publicar."
   ]
 }
