@@ -470,10 +470,26 @@ EOF
 # Copy ISOLINUX binaries for legacy BIOS boot (try multiple paths).
 # On Ubuntu/Debian, syslinux files may live under /usr/lib/ISOLINUX/ or
 # /usr/lib/syslinux/bios/ depending on the package version.
-for f in isolinux.bin menu.c32 libcom32.c32 libutil.c32 reboot.c32 poweroff.c32; do
-  cp "/usr/lib/ISOLINUX/$f" "$ISODIR/isolinux/" 2>/dev/null || \
-  cp "/usr/lib/syslinux/bios/$f" "$ISODIR/isolinux/" 2>/dev/null || \
-  cp "/usr/lib/syslinux/$f" "$ISODIR/isolinux/" 2>/dev/null || true
+# ldlinux.c32 é OBRIGATÓRIO para o ISOLINUX bootar; sem ele dá
+# "ISOLINUX: Failed to load ldlinux.c32".
+# Em Ubuntu/Debian, os arquivos podem estar em /usr/lib/ISOLINUX/,
+# /usr/lib/syslinux/bios/ ou /usr/lib/syslinux/modules/bios/.
+SYSLINUX_DIRS=(
+  /usr/lib/ISOLINUX
+  /usr/lib/syslinux/bios
+  /usr/lib/syslinux/modules/bios
+  /usr/lib/syslinux
+)
+for f in ldlinux.c32 isolinux.bin menu.c32 libcom32.c32 libutil.c32 reboot.c32 poweroff.c32; do
+  copied=0
+  for d in "${SYSLINUX_DIRS[@]}"; do
+    if [ -f "$d/$f" ]; then
+      cp "$d/$f" "$ISODIR/isolinux/" 2>/dev/null && copied=1 && break
+    fi
+  done
+  if [ "$copied" -eq 0 ]; then
+    echo "AVISO: não foi possível copiar $f para isolinux/ (procurado em ${SYSLINUX_DIRS[*]})"
+  fi
 done
 
 # Create a simple splash for ISOLINUX (reuse GRUB background if exists)
