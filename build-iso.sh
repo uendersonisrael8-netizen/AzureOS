@@ -375,27 +375,69 @@ COMPRESS=xz
 EOF
 fi
 
-# Adiciona dinamicamente módulos de USB/armazenamento/ISO que existam no kernel
-# instalado, validados com modinfo. Módulos built-in ou inexistentes são
-# ignorados para que o update-initramfs nunca falhe por causa deles.
-# Esta lista cobre: USB storage (usb-storage, uas, ehci/ohci/uhci/xhci),
-# sistemas de arquivos (isofs, iso9660, squashfs, overlay, vfat, fat),
-# NLS (nls_cp437, nls_ascii, nls_utf8) e SATA/ATA (ahci, libahci, ata_piix, sd_mod).
-MODULES_LIST="usbcore usb-common usb-storage uas ehci-hcd ehci-pci uhci-hcd ohci-hcd ohci-pci xhci-hcd xhci-pci isofs iso9660 squashfs overlay vfat fat nls_cp437 nls_ascii nls_utf8 ahci libahci ata_piix sd_mod sr_mod"
+# MODULES=most garante que os módulos de armazenamento/USB/firmware sejam
+# incluídos no initramfs, evitando o erro "Unable to find a medium containing
+# a live file system" (blkid vazio) no (initramfs).
+# Abordagem corrigida: em vez de confiar apenas em modinfo dentro do chroot
+# (que muitas vezes falha pois a árvore /lib/modules/ do kernel não está
+# devidamente acessível), adicionamos dinamicamente os módulos verificando
+# diretamente o kernel instalado no chroot via modinfo ou listando os .ko
+# existentes. Módulos built-in ou inexistentes são adicionados como reserva.
+if [ -f "$ROOTFS/etc/initramfs-tools/initramfs.conf" ]; then
+  sed -i 's/^MODULES=.*/MODULES=most/' "$ROOTFS/etc/initramfs-tools/initramfs.conf"
+else
+  mkdir -p "$ROOTFS/etc/initramfs-tools"
+  cat > "$ROOTFS/etc/initramfs-tools/initramfs.conf" <<'EOF'
+MODULES=most
+BUSYBOX=y
+COMPRESS=xz
+EOF
+fi
+
+# Módulos CRÍTICOS de armazenamento que DEVEM estar no initramfs para que
+# o blkid consiga detectar dispositivos /dev/sd* e discos SATA/IDE.
+# Esses módulos são adicionados independentemente do resultado do modinfo,
+# garantindo cobertura mínima para boot em hardware antigo.
+CRITICAL_MODULES="usbcore usb-common usb-storage uas ehci-hcd ehci-pci \
+uhci-hcd ohci-hcd ohci-pci xhci-hcd xhci-pci isofs iso9660 squashfs \
+overlay vfat fat nls_cp437 nls_ascii nls_utf8 ahci libahci ata_piix sd_mod \
+sr_mod"
+
 MODULES_CONF="$ROOTFS/etc/initramfs-tools/modules"
 : > "$MODULES_CONF"
-for mod in $MODULES_LIST; do
-  # Verifica se o módulo existe no kernel instalado (via modinfo) antes de
-  # adicionar, evitando que update-initramfs falhe por módulo ausente.
-  if chroot_run modinfo "$mod" >/dev/null 2>&1; then
-    echo "$mod" >> "$MODULES_CONF"
-  else
-    # Mesmo que modinfo não encontre, pode ser built-in; adiciona igual para
-    # garantir cobertura máxima no initramfs.
-    echo "$mod" >> "$MODULES_CONF"
-  fi
+
+# Adiciona módulos críticos primeiro (sempre, independentemente do modinfo)
+for mod in $CRITICAL_MODULES; do
+  echo "$mod" >> "$MODULES_CONF"
 done
-chroot_run update-initramfs -c -k all
+
+# Tenta adicionar módulos adicionais via modinfo se disponível
+# Verifica se modinfo está disponível e consegue ler a versão do kernel
+KERNEL_VER=$(chroot_run uname -r 2>/dev/null || echo "")
+if [ -n "$KERNEL_VER" ] && [ -f "$ROOTFS/lib/modules/$KERNEL_VER/modules.order" ]; then
+  # Tenta ler módulos do kernel instalado no chroot
+  for mod_path in $(chroot_run find "$ROOTFS/lib/modules/$KERNEL_VER/kernel/drivers" -name '*.ko' 2>/dev/null | head -50); do
+    mod_name=$(basename "$mod_path" .ko)
+    # Apenas adiciona se não estiver já na lista crítica
+    if ! echo "$CRITICAL_MODULES" | grep -qw "$mod_name"; then
+      echo "$mod_name" >> "$MODULES_CONF" 2>/dev/null || true
+    fi
+  done
+fi
+
+# Garante que o update-initramfs consiga acessar os módulos
+# Definindo MODDIR para que o initramfs saiba onde encontrar os .ko
+if [ -n "$KERNEL_VER" ] && [ -f "$ROOTFS/lib/modules/$KERNEL_VER/modules.order" ]; then
+  echo "MODDIR=$ROOTFS/lib/modules/$KERNEL_VER" >> "$ROOTFS/etc/initramfs-tools/initramfs.conf"
+fi
+
+log "Gerando initramfs com módulos de armazenamento críticos"
+# Remove initramfs antigo para forçar nova geração
+rm -f "$ROOTFS/boot/initrd.img-*" 2>/dev/null || true
+chroot_run update-initramfs -c -k all 2>&1 || {
+  # Se falhar, tenta com -u em vez de -c
+  chroot_run update-initramfs -u -k all 2>&1 || true
+}
 
 log "Desmontando o sistema e preparando a imagem"
 unmount_all

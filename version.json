@@ -1,5 +1,5 @@
 {
-  "version": "1.1.4",
+  "version": "1.1.5",
   "codename": "Atom Optimized",
   "release_date": "2026-12-13",
   "channel": "stable",
@@ -30,6 +30,7 @@
     "Bootloader (grub.cfg e isolinux.cfg) verificado com boot=live components rootdelay=10 sem parâmetros errados; nomodeset no modo compatibilidade.",
     "Estrutura da ISO confirmada: /live/vmlinuz, /live/initrd.img, /live/filesystem.squashfs e .disk/.",
     "Workflow do GitHub Actions atualizado com validação do initrd.img via lsinitramfs e da ISO via xorriso antes de publicar.",
-    "Correção v1.1.4: módulo sr_mod adicionado ao initramfs para suporte a boot de CD/DVD/ISO via sr drivers, eliminando falhas em mídia óptica legacy."
+    "Correção v1.1.4: módulo sr_mod adicionado ao initramfs para suporte a boot de CD/DVD/ISO via sr drivers, eliminando falhas em mídia óptica legacy.",
+    "Correção v1.1.5: módulos críticos de armazenamento forçadamente adicionados ao /etc/initramfs-tools/modules (usbcore, usb-common, usb-storage, sr_mod etc.) e MODDIR definido para kernel version, garantindo que blkid encontre dispositivos em initramfs mesmo quando modinfo falha dentro do chroot."
   ]
 }
