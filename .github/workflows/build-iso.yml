@@ -114,8 +114,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.meta64.outputs.tag }}
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || \
+          # Cria a release apenas se não existir; se já existir, apenas edita a tag
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "AzureOS ${TAG#v}" --generate-notes
+          else
+            gh release edit "$TAG" -m "AzureOS ${TAG#v}" >/dev/null 2>&1 || true
+          fi
           gh release upload "$TAG" \
             AzureOS-64bit.iso \
             AzureOS-64bit.iso.sha256 \
@@ -219,8 +223,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.meta32.outputs.tag }}
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || \
+          # Cria a release apenas se não existir; se já existir, apenas edita a tag
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "AzureOS ${TAG#v}" --generate-notes
+          else
+            gh release edit "$TAG" -m "AzureOS ${TAG#v}" >/dev/null 2>&1 || true
+          fi
           gh release upload "$TAG" \
             AzureOS-32bit.iso \
             AzureOS-32bit.iso.sha256 \
