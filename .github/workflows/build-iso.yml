@@ -63,7 +63,7 @@ jobs:
             grub-common grub2-common grub-pc-bin grub-efi-amd64-bin grub-efi-ia32-bin \
             isolinux syslinux-common syslinux-efi syslinux-utils \
             imagemagick \
-            qemu qemu-system-x86_64 qemu-system-i386 qemu-utils \
+            qemu-system-x86_64 qemu-system-i386 qemu-utils \
             zstd xz-utils curl ca-certificates
 
       - name: Compilar o ISO (amd64)
@@ -222,7 +222,7 @@ jobs:
             grub-common grub2-common grub-pc-bin grub-efi-amd64-bin grub-efi-ia32-bin \
             isolinux syslinux-common syslinux-efi syslinux-utils \
             imagemagick \
-            qemu qemu-system-x86_64 qemu-system-i386 qemu-utils \
+            qemu-system-x86_64 qemu-system-i386 qemu-utils \
             qemu-user-static \
             zstd xz-utils curl ca-certificates
 
