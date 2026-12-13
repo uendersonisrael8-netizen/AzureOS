@@ -111,6 +111,18 @@ if [ "$DEB_ARCH" = "$(dpkg --print-architecture)" ]; then
     --include=ca-certificates,curl,gnupg \
     "$SUITE" "$ROOTFS" "$MIRROR"
 else
+  # Cross-architecture debootstrap (e.g. amd64 host building i386 target).
+  # Requires qemu-user-static to run the second stage inside the chroot.
+  QEMU_STATIC=""
+  for q in /usr/bin/qemu-${DEB_ARCH}-static /usr/bin/qemu-*-static; do
+    if [ -f "$q" ]; then QEMU_STATIC="$q"; break; fi
+  done
+  if [ -z "$QEMU_STATIC" ]; then
+    echo "build-iso.sh: qemu-user-static não encontrado para arquitetura ${DEB_ARCH}." >&2
+    echo "  Instale com: apt-get install qemu-user-static" >&2
+    exit 1
+  fi
+
   # First stage (foreign architecture)
   debootstrap \
     --arch="$DEB_ARCH" \
@@ -119,10 +131,15 @@ else
     --include=ca-certificates,curl,gnupg \
     --foreign \
     "$SUITE" "$ROOTFS" "$MIRROR"
-  # Second stage inside chroot via qemu
-  cp /usr/bin/qemu-*-static "$ROOTFS/usr/bin/" 2>/dev/null || true
-  chroot_run /debootstrap/debootstrap --second-stage
-  rm -f "$ROOTFS/usr/bin/qemu-*-static"
+
+  # Second stage inside chroot via qemu-user-static
+  cp "$QEMU_STATIC" "$ROOTFS/usr/bin/"
+  if ! chroot_run /debootstrap/debootstrap --second-stage; then
+    echo "build-iso.sh: debootstrap second-stage falhou para ${DEB_ARCH}." >&2
+    echo "  Verifique se o qemu-user-static está funcionando corretamente." >&2
+    exit 1
+  fi
+  rm -f "$ROOTFS/usr/bin/$(basename "$QEMU_STATIC")"
 fi
 
 cat > "$ROOTFS/etc/apt/sources.list" <<EOF
