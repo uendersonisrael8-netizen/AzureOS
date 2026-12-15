@@ -1,47 +1,55 @@
-/* AzureOS Frutiger Aero — glassy, translucent, blue aesthetic for 1024x600 screens */
+/* ==========================================================================
+   AzureOS — azureos.css
+   Skin dos aplicativos GTK3 próprios do AzureOS (Control Center, Store,
+   Updater, Welcome, Installer, Driver Manager...). Carrega os tokens
+   centrais de azureos-theme.css e aplica o design "Azure Liquid":
+   vidro líquido translúcido, borda interna luminosa de 1px, sombras em
+   camadas e transições suaves (ease-out). Sem bordas 3D em relevo.
 
-@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");
+   Sintaxe 100% GTK3: @define-color + @import (sem var(), sem :root,
+   sem @media, sem backdrop-filter — o blur vem do compositor picom).
+   ========================================================================== */
 
-/* --- Base Frutiger Aero colors --- */
-:root {
-  --aero-glass-bg: rgba(10, 30, 55, 0.72);
-  --aero-glass-border: rgba(110, 226, 255, 0.28);
-  --aero-glass-highlight: rgba(130, 238, 255, 0.45);
-  --aero-accent: #38ccff;
-  --aero-accent-hover: #55dcff;
-  --aero-accent-press: #0a7db8;
-  --aero-text-primary: #f2fdff;
-  --aero-text-secondary: #bcefff;
-  --aero-text-muted: #8db9cc;
-  --aero-success: #63f2c0;
-  --aero-warning: #ffbd2e;
-  --aero-error: #ff5f56;
-  --aero-shadow: rgba(0, 8, 20, 0.55);
+@import url("azureos-theme.css");
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+/* --- Janelas e cabeçalhos: vidro com brilho interno de 1px ------------- */
+window,
+.background {
+  background-color: @az_glass_deep;
+  color: @az_ink;
 }
 
-/* --- Window & Header --- */
 .app-header,
 headerbar {
-  padding: 12px 16px;
-  background-image: linear-gradient(180deg, rgba(56, 204, 255, 0.18), rgba(4, 18, 33, 0.0));
-  border-bottom: 1px solid var(--aero-glass-border);
-  border-radius: 0 0 16px 16px;
-  box-shadow: 0 2px 8px var(--aero-shadow);
+  padding: 16px 20px;
+  background-color: @az_glass_panel;
+  border: none;
+  border-bottom: 1px solid @az_line;
+  border-radius: 0;
+  box-shadow: inset 0 1px 0 alpha(@az_hi, 0.6);   /* aresta luminosa do vidro */
+  color: @az_ink;
+}
+
+headerbar:backdrop,
+.app-header:backdrop {
+  background-color: rgba(4, 21, 38, 0.55);
+  box-shadow: none;
+  color: @az_muted;
 }
 
 .app-title {
   font-size: 16px;
   font-weight: 800;
-  color: var(--aero-text-primary);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  color: @az_ink;
 }
 
 .app-subtitle {
-  font-size: 9px;
-  color: var(--aero-text-muted);
+  font-size: 10px;
+  color: @az_muted;
 }
 
-/* --- Glass Card Effect --- */
+/* --- Cartões de vidro (raio 10px, padding 16-24px) ----------------------- */
 .card,
 .pkg-card,
 .driver-card,
@@ -51,14 +59,15 @@ headerbar {
 .quick-tile,
 .wizard-page,
 .warning-card {
-  background-color: var(--aero-glass-bg);
-  border: 1px solid var(--aero-glass-border);
-  border-radius: 14px;
+  background-color: @az_glass_panel;
+  border: 1px solid @az_line;
+  border-radius: 10px;
+  padding: 16px;
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.05),
-    0 2px 10px var(--aero-shadow);
-  backdrop-filter: blur(8px);
-  transition: all 0.18s ease;
+    inset 0 1px 0 alpha(@az_hi, 0.45),              /* brilho interno 1px   */
+    0 1px 2px @az_shadow_soft,
+    0 8px 24px @az_shadow;                            /* sombra difusa em camadas */
+  transition: all 160ms ease-out;
 }
 
 .card:hover,
@@ -67,207 +76,281 @@ headerbar {
 .theme-card:hover,
 .quick-tile:hover,
 .switch-row:hover {
-  border-color: var(--aero-glass-highlight);
-  background-color: rgba(10, 30, 55, 0.82);
+  border-color: @az_line_strong;
+  background-color: rgba(10, 52, 84, 0.80);
   box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.08),
-    0 4px 16px var(--aero-shadow);
+    inset 0 1px 0 alpha(@az_hi, 0.7),
+    0 2px 4px @az_shadow_soft,
+    0 12px 32px @az_shadow;
 }
 
-/* --- Hero Card --- */
+/* --- Cartão hero (destaque) --------------------------------------------- */
 .hero {
-  padding: 18px;
-  border-radius: 18px;
-  background-image: linear-gradient(135deg, rgba(56, 204, 255, 0.28), rgba(4, 18, 33, 0.85));
-  border: 1px solid var(--aero-glass-highlight);
+  padding: 24px;
+  border-radius: 16px;
+  background-image: linear-gradient(135deg, rgba(56, 225, 255, 0.28), rgba(4, 24, 42, 0.85));
+  border: 1px solid @az_line_strong;
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.1),
-    0 4px 16px var(--aero-shadow);
+    inset 0 1px 0 alpha(@az_hi, 0.6),
+    0 4px 16px @az_shadow;
 }
 
-/* --- Buttons --- */
+.hero-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: @az_ink;
+}
+
+.hero-subtitle {
+  font-size: 11px;
+  color: @az_ink_2;
+}
+
+/* --- Botões (raio 8px) ---------------------------------------------------- */
 button {
-  border-radius: 10px;
+  border-radius: 8px;
+  padding: 8px 16px;
   font-weight: 700;
-  transition: all 0.12s ease;
+  background-color: @az_glass_strong;
+  border: 1px solid @az_line;
+  color: @az_ink;
+  box-shadow: inset 0 1px 0 alpha(@az_hi, 0.35);
+  transition: all 140ms ease-out;
 }
 
-button.suggested-action,
-.big-action {
-  background-image: linear-gradient(180deg, var(--aero-accent), var(--aero-accent-press));
-  border: 1px solid var(--aero-accent-hover);
-  color: #001a2e;
+button:hover {
+  background-color: rgba(127, 234, 255, 0.22);
+  border-color: @az_line_strong;
   box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.25),
-    0 2px 8px rgba(56, 204, 255, 0.35);
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.15);
+    inset 0 1px 0 alpha(@az_hi, 0.6),
+    0 2px 10px rgba(56, 225, 255, 0.25);
 }
 
-button.suggested-action:hover,
-.big-action:hover {
-  background-image: linear-gradient(180deg, var(--aero-accent-hover), var(--aero-accent));
-  border-color: var(--aero-accent-hover);
-  box-shadow:
-    inset 0 1px 2px rgba(255, 255, 255, 0.3),
-    0 4px 14px rgba(56, 204, 255, 0.45);
-}
-
-button.suggested-action:active,
-.big-action:active {
-  background-image: linear-gradient(180deg, var(--aero-accent-press), var(--aero-accent-press));
-  box-shadow:
-    inset 0 2px 4px rgba(0, 0, 0, 0.2),
-    0 1px 3px var(--aero-shadow);
-}
-
-button.flat.accent {
-  background: transparent;
-  color: var(--aero-accent);
-  border: 1px solid transparent;
-}
-
-button.flat.accent:hover {
-  background-color: rgba(56, 204, 255, 0.12);
-  border-color: var(--aero-glass-highlight);
-}
-
-button.flat.accent:active {
-  background-color: rgba(56, 204, 255, 0.2);
+button:active,
+button:checked {
+  background-color: rgba(10, 125, 184, 0.55);
+  border-color: @az_accent;
+  box-shadow: inset 0 2px 4px rgba(0, 8, 20, 0.35);
 }
 
 button:disabled {
   opacity: 0.45;
 }
 
-/* --- Form Elements --- */
+button.suggested-action,
+.big-action {
+  background-image: linear-gradient(180deg, @az_accent, @az_accent_deep);
+  border: 1px solid @az_accent_soft;
+  color: @az_accent_ink;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 2px 10px rgba(56, 225, 255, 0.40);
+}
+
+button.suggested-action:hover,
+.big-action:hover {
+  background-image: linear-gradient(180deg, @az_accent_soft, @az_accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 4px 16px rgba(56, 225, 255, 0.55);
+}
+
+button.suggested-action:active,
+.big-action:active {
+  background-image: linear-gradient(180deg, @az_accent_deep, @az_accent_deep);
+  box-shadow: inset 0 2px 4px rgba(0, 8, 20, 0.30);
+}
+
+button.flat {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+button.flat:hover {
+  background-color: @az_glass_strong;
+  border-color: @az_line;
+}
+
+button.flat.accent {
+  background: transparent;
+  color: @az_accent;
+  border: 1px solid transparent;
+}
+
+button.flat.accent:hover {
+  background-color: rgba(56, 225, 255, 0.14);
+  border-color: @az_line_strong;
+}
+
+button.flat.accent:active {
+  background-color: rgba(56, 225, 255, 0.24);
+}
+
+/* --- Campos de formulário (raio 8px) ------------------------------------- */
 .entry,
 .textview,
 .spinbutton,
 .combobox {
-  border-radius: 10px;
-  border: 1px solid var(--aero-glass-border);
-  background-color: rgba(4, 18, 33, 0.65);
-  color: var(--aero-text-primary);
-  caret-color: var(--aero-accent);
-  padding: 8px 12px;
-  transition: all 0.12s ease;
+  border-radius: 8px;
+  padding: 10px 14px;
+  border: 1px solid @az_line;
+  background-color: rgba(1, 11, 22, 0.65);
+  color: @az_ink;
+  caret-color: @az_accent;
+  box-shadow: inset 0 1px 3px rgba(0, 8, 20, 0.35);
+  transition: all 140ms ease-out;
 }
 
 .entry:focus,
 .textview:focus,
 .spinbutton:focus,
 .combobox:focus {
-  border-color: var(--aero-accent);
+  border-color: @az_accent;
+  background-color: rgba(4, 24, 42, 0.85);
   box-shadow:
-    0 0 0 2px rgba(56, 204, 255, 0.18),
-    inset 0 1px 3px rgba(0, 0, 0, 0.3);
-  background-color: rgba(4, 18, 33, 0.85);
+    0 0 0 2px rgba(56, 225, 255, 0.22),
+    inset 0 1px 3px rgba(0, 8, 20, 0.30);
 }
 
 .entry:placeholder {
-  color: var(--aero-text-muted);
+  color: @az_muted;
   opacity: 0.6;
 }
 
-/* --- Progress Bar --- */
+/* --- Barra de progresso --------------------------------------------------- */
 progressbar {
   border-radius: 8px;
   border: none;
-  background-color: rgba(4, 18, 33, 0.55);
-  height: 14px;
+  background-color: rgba(1, 11, 22, 0.55);
+  min-height: 12px;
 }
 
 progressbar progress {
   border-radius: 8px;
-  background-image: linear-gradient(90deg, var(--aero-accent), var(--aero-accent-hover));
-  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.25);
+  background-image: linear-gradient(90deg, @az_accent, @az_accent_soft);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
-progressbar:indeterminate progress {
-  animation: aero-progress 1.5s ease-in-out infinite;
-}
-
-@keyframes aero-progress {
-  0% { margin-left: -100%; width: 50%; }
-  100% { margin-left: 200%; width: 50%; }
-}
-
-/* --- Labels --- */
+/* --- Rótulos e títulos de seção ------------------------------------------- */
 .section-title {
   font-size: 11px;
   font-weight: 800;
-  color: var(--aero-text-secondary);
+  color: @az_ink_2;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 
 .form-label {
-  font-size: 9px;
-  font-weight: 700;
-  color: var(--aero-text-muted);
-}
-
-.hero-title {
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--aero-text-primary);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-}
-
-.hero-subtitle {
   font-size: 10px;
-  color: var(--aero-text-secondary);
+  font-weight: 700;
+  color: @az_muted;
 }
+
+.row-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: @az_ink;
+}
+
+.stat-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: @az_muted;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.stat-value {
+  font-size: 24px;
+  font-weight: 800;
+  color: @az_accent;
+}
+
+.muted { color: @az_muted; }
+.tiny  { font-size: 10px; }
+.accent { color: @az_accent; }
+.ok     { color: @az_ok; }
+.warn   { color: @az_warn; }
+.danger { color: @az_danger; }
 
 .wizard-title {
   font-size: 21px;
   font-weight: 800;
-  color: var(--aero-text-primary);
+  color: @az_ink;
 }
 
 .wizard-subtitle {
-  font-size: 10px;
-  color: var(--aero-text-muted);
+  font-size: 11px;
+  color: @az_muted;
 }
 
-/* --- Wizard Steps --- */
+/* --- Passos do assistente (pílulas) --------------------------------------- */
 .wizard-step {
-  padding: 5px 10px;
+  padding: 6px 12px;
   border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--aero-glass-border);
-  color: var(--aero-text-muted);
-  font-size: 8px;
+  background-color: @az_glass;
+  border: 1px solid @az_line;
+  color: @az_muted;
+  font-size: 9px;
   font-weight: 800;
-  transition: all 0.15s ease;
+  transition: all 150ms ease-out;
 }
 
 .wizard-step.active {
-  background-image: linear-gradient(135deg, var(--aero-accent), var(--aero-accent-press));
-  border-color: var(--aero-accent-hover);
-  color: #001a2e;
-  box-shadow: 0 2px 8px rgba(56, 204, 255, 0.35);
+  background-image: linear-gradient(135deg, @az_accent, @az_accent_deep);
+  border-color: @az_accent_soft;
+  color: @az_accent_ink;
+  box-shadow: 0 2px 10px rgba(56, 225, 255, 0.35);
 }
 
 .wizard-step.done {
   background-color: rgba(99, 242, 192, 0.16);
   border-color: rgba(99, 242, 192, 0.45);
-  color: var(--aero-success);
+  color: @az_ok;
 }
 
-/* --- Disk Card --- */
+/* --- Pílulas de status ------------------------------------------------------ */
+.pill {
+  background-color: @az_glass_strong;
+  border: 1px solid @az_line;
+  border-radius: 999px;
+  padding: 4px 10px;
+  color: @az_ink;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.pill-ok {
+  background-color: rgba(99, 242, 192, 0.15);
+  border-color: rgba(99, 242, 192, 0.45);
+  color: @az_ok;
+}
+
+.pill-warn {
+  background-color: rgba(255, 212, 121, 0.15);
+  border-color: rgba(255, 212, 121, 0.45);
+  color: @az_warn;
+}
+
+.pill-danger {
+  background-color: rgba(255, 127, 154, 0.15);
+  border-color: rgba(255, 127, 154, 0.45);
+  color: @az_danger;
+}
+
+/* --- Cartões especiais ------------------------------------------------------ */
 .disk-card:checked {
-  background-color: rgba(56, 204, 255, 0.18);
-  border-color: var(--aero-accent);
+  background-color: rgba(56, 225, 255, 0.18);
+  border-color: @az_accent;
   box-shadow:
-    inset 0 1px 2px rgba(56, 204, 255, 0.1),
-    0 4px 16px rgba(56, 204, 255, 0.15);
+    inset 0 1px 0 alpha(@az_hi, 0.6),
+    0 4px 16px rgba(56, 225, 255, 0.20);
 }
 
-/* --- Warning Card --- */
 .warning-card {
   background-color: rgba(255, 127, 154, 0.12);
-  border-color: rgba(255, 127, 154, 0.4);
+  border-color: rgba(255, 127, 154, 0.40);
 }
 
 .warning-title {
@@ -275,209 +358,217 @@ progressbar:indeterminate progress {
   color: #ff9ab1;
 }
 
-/* --- Log View --- */
+/* --- Log -------------------------------------------------------------------- */
 .log-view {
   font-family: "DejaVu Sans Mono", monospace;
-  font-size: 8px;
+  font-size: 9px;
   background-color: #010610;
   color: #bdefff;
-  padding: 8px;
+  padding: 12px;
   border-radius: 10px;
-  border: 1px solid var(--aero-glass-border);
+  border: 1px solid @az_line;
 }
 
-/* --- Scrollbar (Frutiger Aero thin) --- */
+/* --- Barra de rolagem fina (Frutiger Aero) ---------------------------------- */
 scrollbar {
   border-radius: 6px;
+  background-color: transparent;
 }
 
 scrollbar slider {
   border-radius: 6px;
-  background-color: rgba(56, 204, 255, 0.35);
+  background-color: rgba(56, 225, 255, 0.35);
   min-width: 8px;
   min-height: 8px;
   border: none;
 }
 
-scrollbar slider:hover {
-  background-color: rgba(56, 204, 255, 0.55);
-}
+scrollbar slider:hover { background-color: rgba(56, 225, 255, 0.55); }
+scrollbar slider:active { background-color: @az_accent; }
+scrollbar trough { background-color: transparent; border-radius: 6px; }
 
-scrollbar slider:active {
-  background-color: var(--aero-accent);
-}
-
-scrollbar trough {
-  background-color: transparent;
-  border-radius: 6px;
-}
-
-/* --- Switch (toggle) --- */
+/* --- Interruptor (switch) ---------------------------------------------------- */
 switch {
-  border-radius: 16px;
+  border-radius: 999px;
+  background-color: rgba(1, 11, 22, 0.60);
+  border: 1px solid @az_line;
 }
 
 switch:checked {
-  background-image: linear-gradient(180deg, var(--aero-accent), var(--aero-accent-press));
+  background-image: linear-gradient(180deg, @az_accent, @az_accent_deep);
+  border-color: @az_accent_soft;
 }
 
-/* --- Check/Radio --- */
+switch slider {
+  border-radius: 999px;
+  background-color: #f4feff;
+  box-shadow: 0 1px 3px rgba(0, 8, 20, 0.5);
+}
+
+/* --- Check / radio ------------------------------------------------------------ */
 checkbutton,
 radiobutton {
-  color: var(--aero-text-primary);
+  color: @az_ink;
 }
 
 checkbutton:checked,
 radiobutton:checked {
-  color: var(--aero-accent);
+  color: @az_accent;
 }
 
-/* --- Separator --- */
+/* --- Separador ------------------------------------------------------------------ */
 separator {
-  color: var(--aero-glass-border);
-  border-top-color: var(--aero-glass-border);
+  background-color: @az_line;
+  min-width: 1px;
+  min-height: 1px;
 }
 
-/* --- Notebook/Tabs --- */
+/* --- Abas (notebook) -------------------------------------------------------------- */
 notebook tab {
   border-radius: 10px 10px 0 0;
   padding: 8px 16px;
   background-color: transparent;
-  color: var(--aero-text-muted);
+  color: @az_muted;
+  transition: all 140ms ease-out;
 }
 
 notebook tab:checked {
-  background-color: var(--aero-glass-bg);
-  color: var(--aero-text-primary);
-  border: 1px solid var(--aero-glass-border;
+  background-color: @az_glass_panel;
+  color: @az_ink;
+  border: 1px solid @az_line;
   border-bottom: none;
 }
 
-/* --- Dialogs --- */
-dialog {
-  border-radius: 18px;
-  background-color: var(--aero-glass-bg);
-  border: 1px solid var(--aero-glass-border);
-  box-shadow: 0 8px 32px var(--aero-shadow);
+/* --- Diálogos (raio de janela 16px) ------------------------------------------------ */
+dialog,
+window.dialog {
+  border-radius: 16px;
+  background-color: @az_glass_deep;
+  border: 1px solid @az_line_strong;
+  box-shadow:
+    inset 0 1px 0 alpha(@az_hi, 0.5),
+    0 1px 2px @az_shadow_soft,
+    0 8px 24px @az_shadow,
+    0 24px 64px rgba(0, 8, 20, 0.35);
 }
 
-/* --- Tooltip --- */
+/* --- Tooltip ------------------------------------------------------------------------ */
 tooltip {
   border-radius: 8px;
-  background-color: rgba(4, 18, 33, 0.95);
-  border: 1px solid var(--aero-glass-border);
-  color: var(--aero-text-primary);
+  background-color: rgba(4, 24, 42, 0.95);
+  border: 1px solid @az_line_strong;
+  color: @az_ink;
   padding: 6px 10px;
-  box-shadow: 0 4px 16px var(--aero-shadow);
+  box-shadow: 0 4px 16px @az_shadow;
 }
 
-/* --- Popovers/Menu --- */
+/* --- Popovers e menus (vidro) --------------------------------------------------------- */
 popover,
 menu {
   border-radius: 12px;
-  background-color: var(--aero-glass-bg);
-  border: 1px solid var(--aero-glass-border);
-  box-shadow: 0 8px 32px var(--aero-shadow);
+  background-color: rgba(6, 38, 63, 0.92);
+  border: 1px solid @az_line;
+  box-shadow:
+    inset 0 1px 0 alpha(@az_hi, 0.4),
+    0 8px 32px @az_shadow;
+  color: @az_ink;
 }
 
 menuitem {
   padding: 8px 14px;
   border-radius: 8px;
-  transition: background 0.1s ease;
+  transition: background 100ms ease-out;
 }
 
 menuitem:hover {
-  background-color: rgba(56, 204, 255, 0.12);
+  background-color: rgba(56, 225, 255, 0.14);
 }
 
-/* --- Scale/Slider --- */
-scale {
-  border-radius: 6px;
-}
-
+/* --- Controle deslizante (scale) ------------------------------------------------------- */
 scale trough {
   border-radius: 6px;
-  background-color: rgba(255, 255, 255, 0.06);
-  height: 6px;
+  background-color: rgba(255, 255, 255, 0.07);
+  min-height: 6px;
 }
 
 scale slider {
-  border-radius: 50%;
-  background-color: var(--aero-accent);
+  border-radius: 999px;
+  background-color: @az_accent;
   min-width: 16px;
   min-height: 16px;
-  box-shadow: 0 2px 6px rgba(56, 204, 255, 0.5);
+  box-shadow: 0 2px 6px rgba(56, 225, 255, 0.5);
 }
 
 scale slider:hover {
-  background-color: var(--aero-accent-hover);
-  box-shadow: 0 2px 10px rgba(56, 204, 255, 0.7);
+  background-color: @az_accent_soft;
+  box-shadow: 0 2px 10px rgba(56, 225, 255, 0.7);
 }
 
-/* --- Tree/List View --- */
+/* --- Listas e árvores -------------------------------------------------------------------- */
 treeview,
-listview {
+listview,
+list,
+listbox {
   background-color: transparent;
+  color: @az_ink;
 }
 
 treeview:selected,
-listview:selected {
-  background-color: rgba(56, 204, 255, 0.18);
+list row:selected,
+list:selected {
+  background-color: rgba(56, 225, 255, 0.18);
+  color: #ffffff;
 }
 
 treeview:selected:focus,
-listview:selected:focus {
-  background-color: rgba(56, 204, 255, 0.28);
+list row:selected:focus {
+  background-color: rgba(56, 225, 255, 0.28);
 }
 
-/* --- Header Bar Title Buttons --- */
+list row,
+listbox row {
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
+list row:hover,
+listbox row:hover {
+  background-color: rgba(127, 234, 255, 0.10);
+}
+
+/* --- Botões de título do headerbar (estilo próprio AzureOS: círculos de
+       cristal azul/branco — ver também openbox themerc p/ janelas do WM) -------- */
 headerbar button.titlebutton {
-  border-radius: 50%;
-  min-width: 28px;
-  min-height: 28px;
+  border-radius: 999px;
+  min-width: 14px;
+  min-height: 14px;
   padding: 0;
-  margin: 0 2px;
+  margin: 0 3px;
+  border: 1px solid alpha(@az_hi, 0.5);
+  background-color: @az_glass_strong;
+  box-shadow: inset 0 1px 0 alpha(@az_hi, 0.5);
 }
 
 headerbar button.titlebutton:hover {
-  background-color: rgba(56, 204, 255, 0.18);
+  background-color: rgba(127, 234, 255, 0.35);
+  border-color: @az_line_strong;
+  box-shadow:
+    inset 0 1px 0 alpha(@az_hi, 0.8),
+    0 0 8px rgba(56, 225, 255, 0.6);   /* brilho ao passar o mouse */
 }
 
-/* --- Small screen optimization (1024x600) --- */
-@media (max-height: 650px) {
-  .wizard-page { padding: 14px 18px; }
-  .app-header { padding: 10px 14px; }
-  .hero { padding: 14px; }
-  .card, .pkg-card, .driver-card, .disk-card, .theme-card {
-    padding: 8px;
-  }
-  .wizard-title { font-size: 18px; }
-  .hero-title { font-size: 16px; }
-  .section-title { font-size: 10px; }
-  button { padding: 6px 12px; }
-  .entry { padding: 6px 10px; font-size: 12px; }
+headerbar button.titlebutton.close {
+  background-color: @az_drop_close;
+  border-color: alpha(@az_hi, 0.6);
 }
 
-/* --- Animations --- */
-@keyframes aero-fade-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+headerbar button.titlebutton.close:hover {
+  background-color: @az_drop_close_hover;
+  box-shadow: 0 0 10px rgba(56, 225, 255, 0.8);
 }
 
-.wizard-page > * {
-  animation: aero-fade-in 0.22s ease-out;
-}
-
-/* --- Focus visible --- */
-*:focus-visible {
-  outline: 2px solid var(--aero-accent);
+/* --- Foco visível acessível ------------------------------------------------------------ */
+*:focus {
+  outline: 2px solid @az_accent;
   outline-offset: 2px;
-}
-
-/* --- Reduce motion --- */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
 }

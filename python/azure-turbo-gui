@@ -15,12 +15,12 @@ sys.path.insert(0, "/usr/local/lib/azureos")
 from azureos_core import apply_turbo_auto, get_settings, memory  # noqa: E402
 
 BG = "#04182a"
-BG2 = "#071f34"
-CARD = "#0a2a44"
-INK = "#eafbff"
+BG2 = "#0a2c46"
+CARD = "#0e3a5c"
+INK = "#f2fdff"
 MUTED = "#8db9cc"
-ACCENT = "#38ccff"
-ACCENT2 = "#0a76ad"
+ACCENT = "#38e1ff"
+ACCENT2 = "#0a7db8"
 OK = "#63f2c0"
 WARN = "#ffd479"
 
@@ -55,8 +55,8 @@ class TurboApp:
         tk.Label(titles, text="Mais fôlego para PCs com 256 MB de RAM",
                  bg=BG, fg=MUTED, font=("Cantarell", 10), anchor="w").pack(fill="x")
 
-        body = tk.Frame(root, bg=BG2, padx=24, pady=18, highlightthickness=1,
-                        highlightbackground="#1d587a")
+        body = tk.Frame(root, bg=BG2, padx=24, pady=20, highlightthickness=1,
+                        highlightbackground="#1d6a8f")
         body.grid(row=1, column=0, sticky="nsew", padx=18, pady=(0, 18))
         body.columnconfigure(0, weight=1)
         root.rowconfigure(1, weight=1)
@@ -69,8 +69,8 @@ class TurboApp:
 
         style = ttk.Style()
         style.theme_use("clam")
-        style.configure("Azure.Horizontal.TProgressbar", troughcolor="#03101f",
-                        background=ACCENT, bordercolor="#03101f", lightcolor=ACCENT,
+        style.configure("Azure.Horizontal.TProgressbar", troughcolor="#04182a",
+                        background=ACCENT, bordercolor="#04182a", lightcolor=ACCENT,
                         darkcolor=ACCENT2, thickness=12)
         self.bar = ttk.Progressbar(body, style="Azure.Horizontal.TProgressbar",
                                    maximum=100, mode="determinate")
@@ -89,8 +89,8 @@ class TurboApp:
         actions.grid(row=5, column=0, sticky="ew", pady=(0, 12))
         self.turbo_button = tk.Button(
             actions, text="  Liberar memória agora  ", command=self.run_turbo,
-            bg="#1c9ed1", fg="#ffffff", activebackground=ACCENT, activeforeground="#00121f",
-            relief="flat", font=("Cantarell", 11, "bold"), cursor="hand2", padx=10, pady=9,
+            bg=ACCENT, fg="#00202f", activebackground="#7feaff", activeforeground="#00202f",
+            relief="flat", font=("Cantarell", 11, "bold"), cursor="hand2", padx=16, pady=10,
             highlightthickness=0, bd=0,
         )
         self.turbo_button.pack(side="left")
@@ -100,7 +100,7 @@ class TurboApp:
             actions, text="Turbo automático quando a RAM ficar abaixo de 12%",
             variable=self.auto_var, command=self.toggle_auto,
             bg=BG2, fg=INK, activebackground=BG2, activeforeground=INK,
-            selectcolor="#0a2a44", font=("Cantarell", 9), anchor="w",
+            selectcolor="#0e3a5c", font=("Cantarell", 9), anchor="w",
             highlightthickness=0, bd=0,
         )
         self.auto_check.pack(side="left", padx=16)

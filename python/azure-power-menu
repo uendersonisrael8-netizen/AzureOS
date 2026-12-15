@@ -9,11 +9,11 @@ from pathlib import Path
 from tkinter import messagebox
 
 BG = "#04182a"
-CARD = "#0a2a44"
-CARD_HOVER = "#0e4266"
-INK = "#eafbff"
+CARD = "#0e3a5c"
+CARD_HOVER = "#14507a"
+INK = "#f2fdff"
 MUTED = "#8db9cc"
-ACCENT = "#38ccff"
+ACCENT = "#38e1ff"
 DANGER = "#ff7f9a"
 
 
@@ -63,7 +63,7 @@ class PowerMenu:
         footer.pack(fill="x")
         cancel = tk.Button(footer, text="Cancelar", command=self.close, bg=CARD, fg=INK,
                            activebackground=CARD_HOVER, activeforeground="#ffffff",
-                           relief="flat", bd=0, padx=14, pady=7, cursor="hand2",
+                           relief="flat", bd=0, padx=16, pady=8, cursor="hand2",
                            font=("Cantarell", 10))
         cancel.pack(side="right")
 
@@ -75,8 +75,8 @@ class PowerMenu:
             pass
 
     def _item(self, parent, title: str, command: str, argument: str, icon_name: str, dangerous: bool):
-        frame = tk.Frame(parent, bg=CARD, padx=14, pady=11, cursor="hand2",
-                         highlightthickness=1, highlightbackground="#143f5c")
+        frame = tk.Frame(parent, bg=CARD, padx=16, pady=12, cursor="hand2",
+                         highlightthickness=1, highlightbackground="#1d6a8f")
         frame.pack(fill="x", pady=4)
         path = Path(f"/usr/share/icons/Azure/64x64/apps/{icon_name}")
         image = None

@@ -24,7 +24,15 @@ SETTINGS_DIR = Path.home() / ".config" / "azureos"
 SETTINGS_FILE = SETTINGS_DIR / "settings.json"
 CACHE_DIR = Path.home() / ".cache" / "azureos"
 PICOM_CONFIG = Path("/etc/azureos/picom.conf")
+PICOM_LITE_CONFIG = Path("/etc/azureos/picom-lite.conf")
 PICOM_SAFE_CONFIG = Path("/etc/azureos/picom-safe.conf")
+
+# Limites de RAM (MB) para o perfil automático do compositor:
+# >= FULL_RAM_MB  -> vidro completo (blur + sombras + animações)
+# >= LITE_RAM_MB  -> perfil "lite" (sem blur, o efeito mais caro em GPUs antigas)
+# abaixo         -> perfil seguro (sem efeitos)
+FULL_RAM_MB = 1536
+LITE_RAM_MB = 512
 XSETTINGSD_CONFIG = Path.home() / ".config" / "xsettingsd" / "xsettingsd.conf"
 OPENBOX_RC = Path.home() / ".config" / "openbox" / "rc.xml"
 SOUND_DIR = Path("/usr/share/sounds/Azure/stereo")
@@ -479,9 +487,29 @@ def apply_wallpaper(value: str) -> None:
         run(["gsettings", "set", "org.gnome.desktop.background", "picture-uri-dark", f"file://{wallpaper}"])
 
 
+def pick_picom_config(animations: bool = True) -> Path:
+    """Escolhe o perfil do compositor conforme a RAM total da máquina.
+
+    Animações desligadas pelo usuário -> sempre o perfil seguro.
+    Com animações ligadas, o vidro líquido se adapta ao hardware:
+    >= 1,5 GB usa blur; 512 MB-1,5 GB usa o perfil lite (sem blur);
+    abaixo de 512 MB cai no perfil seguro para não travar PCs antigos.
+    """
+    if not animations:
+        return PICOM_SAFE_CONFIG
+    total_mb = memory().total_mb
+    if total_mb >= FULL_RAM_MB:
+        return PICOM_CONFIG
+    if total_mb >= LITE_RAM_MB and PICOM_LITE_CONFIG.exists():
+        return PICOM_LITE_CONFIG
+    if total_mb >= LITE_RAM_MB:
+        return PICOM_CONFIG
+    return PICOM_SAFE_CONFIG
+
+
 def restart_picom() -> bool:
     animations = bool(get_settings().get("animations", True))
-    config = PICOM_CONFIG if animations else PICOM_SAFE_CONFIG
+    config = pick_picom_config(animations)
     spawn(["pkill", "-x", "picom"])
     time.sleep(0.2)
     binary = "/usr/local/bin/picom" if Path("/usr/local/bin/picom").exists() else "picom"

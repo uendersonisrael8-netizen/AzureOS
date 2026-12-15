@@ -29,12 +29,12 @@ style "azure-default" {
   text[INSENSITIVE] = "#7298ab"
 
   engine "murrine" {
-    gradient_shades = { 1.10, 1.02, 1.00, 0.94 }
-    gradient_colors = { "#0b4f7e", "#071d33" }
-    reliefstyle = 5
-    roundness = 8
-    border_shades = { 1.25, 0.85 }
-    focus_color = "#38ccff"
+    gradient_shades = { 1.04, 1.00, 0.99, 0.96 }
+    gradient_colors = { "#0d3a5c", "#071d33" }
+    reliefstyle = 0
+    roundness = 10
+    border_shades = { 1.12, 0.92 }
+    focus_color = "#38e1ff"
     progressbarstyle = 0
   }
 }

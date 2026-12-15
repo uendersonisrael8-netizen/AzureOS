@@ -1,0 +1,109 @@
+/* ==========================================================================
+   AzureOS — azureos-theme.css
+   --------------------------------------------------------------------------
+   FONTE ÚNICA DE TOKENS DO DESIGN SYSTEM "AZURE LIQUID"
+   (macOS na organização espacial + Frutiger Aero no vidro líquido, com
+   identidade própria do AzureOS — sem copiar botões semáforo da Apple).
+
+   Este arquivo é importado por:
+     - config/azureos/azureos.css        (skin dos apps GTK3 do AzureOS)
+     - config/themes/Azure/gtk-3.0/gtk.css  (tema GTK global; as variantes
+       Azure-Midnight / Azure-Daylight são geradas por tools/generate_gtk_variants.py)
+
+   IMPORTANTE (GTK3): o parser CSS do GTK3 NÃO entende `var(--x)`,
+   `:root`, `@media` nem `backdrop-filter`. Tokens aqui são `@define-color`
+   e devem ser usados como `@az_nome`. O desfoque de fundo real vem do
+   compositor (picom); nos apps GTK o "vidro" é a soma de fundo translúcido
+   + borda interna luminosa de 1px + sombra difusa em camadas.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. PALETA — azul profundo, branco translúcido e ciano brilhante
+   -------------------------------------------------------------------------- */
+@define-color az_deep_0        #010812;                 /* fundo mais fundo        */
+@define-color az_deep_1        #04182a;                 /* fundo de janela         */
+@define-color az_deep_2        #071d33;                 /* superfície secundária   */
+@define-color az_panel         #0a2c46;                 /* painel opaco base       */
+@define-color az_panel_2       #041526;                 /* painel afundado         */
+
+/* vidro líquido translúcido (Frtutiger Aero) */
+@define-color az_glass         rgba(148, 224, 255, 0.10);  /* preenchimento vidro   */
+@define-color az_glass_strong  rgba(148, 224, 255, 0.18);  /* vidro mais denso      */
+@define-color az_glass_panel   rgba(8, 42, 68, 0.72);     /* painel vidro (top bar, dock, cartões) */
+@define-color az_glass_deep    rgba(4, 24, 42, 0.82);     /* vidro fundo de janela */
+
+/* bordas de vidro lapidado */
+@define-color az_line          rgba(110, 226, 255, 0.28);  /* borda fria 1px        */
+@define-color az_line_strong   rgba(160, 240, 255, 0.55);  /* borda de foco/hover   */
+@define-color az_hi            rgba(255, 255, 255, 0.55);  /* brilho interno 1px (aresta superior do vidro) */
+
+/* ciano brilhante (acento) */
+@define-color az_accent        #38e1ff;
+@define-color az_accent_soft   #7feaff;
+@define-color az_accent_deep   #0a7db8;
+@define-color az_accent_ink    #00202f;                 /* texto sobre o acento    */
+
+/* texto */
+@define-color az_ink           #f2fdff;                 /* texto primário          */
+@define-color az_ink_2         #bcefff;                 /* texto secundário        */
+@define-color az_muted         #8db9cc;                 /* texto esmaecido         */
+
+/* semânticas */
+@define-color az_ok            #63f2c0;
+@define-color az_warn          #ffd479;
+@define-color az_danger        #ff7f9a;
+
+/* sombras */
+@define-color az_shadow        rgba(0, 8, 20, 0.55);
+@define-color az_shadow_soft   rgba(0, 8, 20, 0.35);
+
+/* --------------------------------------------------------------------------
+   2. RAIOS DE BORDA (border-radius) — consistentes em todo o sistema
+      janela 16px  |  cartão interno 10px  |  botão 8px  |  pílula 999px
+   -------------------------------------------------------------------------- */
+/* radius-window: 16px;  radius-card: 10px;  radius-button: 8px;  radius-pill: 999px; */
+
+/* --------------------------------------------------------------------------
+   3. ESPAÇAMENTO INTERNO (padding) — amplos, respiráveis
+     /base 16px  |  confortável 20px  |  espaçoso 24px
+   -------------------------------------------------------------------------- */
+/* space-1: 16px;  space-2: 20px;  space-3: 24px; */
+
+/* --------------------------------------------------------------------------
+   4. TIPOGRAFIA — sans-serif moderna do sistema (Cantarell via xsettingsd)
+      títulos 800, corpo 400-600, rótulos 700 uppercase com letter-spacing
+   -------------------------------------------------------------------------- */
+
+/* --------------------------------------------------------------------------
+   5. PROFUNDIDADE — sombras externas difusas em camadas.
+      Janela ATIVA recebe a pilha completa; a inativa fica mais rasa,
+      diferenciando as duas só pela sombra + cor da borda do título.
+      (no GTK: box-shadow com várias camadas; no Openbox: ver themerc;
+       no compositor: picom.conf)
+   -------------------------------------------------------------------------- */
+/* sombra ativa:   0 1px 2px  az_shadow_soft,  0 8px 24px az_shadow,  0 24px 64px rgba(0,8,20,0.35)
+   sombra inativa: 0 1px 2px  az_shadow_soft,  0 4px 12px rgba(0,8,20,0.28)                    */
+
+/* --------------------------------------------------------------------------
+   6. MOVIMENTO — curvas de aceleração naturais (sem aparições bruscas).
+      GTK3 (transições de widgets):  ease-out 160ms.
+      Compositor picom (abrir/fechar/foco de janelas): cubic-bezier suaves
+      definidas em config/picom/picom.conf.
+   -------------------------------------------------------------------------- */
+
+/* --------------------------------------------------------------------------
+   7. CONTROLES DE JANELA PRÓPRIOS DO AZUREOS — "gotas de cristal"
+      (azul + branco translúcido, com brilho no hover; NÃO são os
+      semáforos vermelho/amarelo/verde da Apple — ver openbox-3/themerc)
+      fechar    = gota azul profundo #2fa8ff  (hover #8fe0ff)
+      maximizar = gota ciano claro  #8fe9ff  (hover #d6f7ff)
+      minimizar = gota branca       #eafcff  (hover #ffffff)
+   -------------------------------------------------------------------------- */
+@define-color az_drop_close      #2fa8ff;
+@define-color az_drop_close_hover #8fe0ff;
+@define-color az_drop_max        #8fe9ff;
+@define-color az_drop_max_hover  #d6f7ff;
+@define-color az_drop_min        #eafcff;
+@define-color az_drop_min_hover  #ffffff;
+@define-color az_drop_glyph      #06304a;   /* glifo escuro sobre as gotas claras */
+@define-color az_drop_glyph_close #ffffff; /* glifo branco sobre a gota azul     */

@@ -1,6 +1,14 @@
-# AzureOS Glass — macOS style theme
+# AzureOS Glass — tema do Openbox ("Azure Liquid")
+# Titlebar de vidro plano (sem relevo 3D) e controles de janela PRÓPRIOS do
+# AzureOS: três "gotas de cristal" em tons de azul e branco translúcido,
+# com brilho ao passar o mouse. NÃO usa os semáforos vermelho/amarelo/verde.
+#   fechar    = gota azul profundo   #2FA8FF -> hover #8FE0FF (brilho)
+#   maximizar = gota ciano claro     #8FE9FF -> hover #D6F7FF
+#   minimizar = gota branca          #EAFCFF -> hover #FFFFFF
+# Janela ativa x inativa: mesma gota, mas a ativa tem borda e título vivos.
+
 padding.width: 6
-padding.height: 5
+padding.height: 4
 border.width: 1
 window.client.padding.width: 0
 window.client.padding.height: 0
@@ -13,78 +21,105 @@ menu.separator.padding.height: 4
 menu.overlap.x: -2
 menu.overlap.y: 0
 
+# Janela ativa: borda ciano vivo; inativa: borda apagada (profundidade)
 window.active.border.color: #46D6FF
 window.inactive.border.color: #0A2744
-window.active.title.separator.color: #0B4D86
+window.active.title.separator.color: #1B6E9E
 window.inactive.title.separator.color: #09233D
 window.active.client.color: #071E35
-window.inactive.client.color: #071E35
+window.inactive.client.color: #050F1C
 menu.border.color: #3CC7F4
 osd.border.color: #3CC7F4
 
 window.active.label.text.color: #F2FDFF
-window.inactive.label.text.color: #7FA4BA
+window.inactive.label.text.color: #6F96AC
 
-# MacOS style titlebar buttons
-window.active.button.close.unpressed.image.color: #FF5F56
-window.active.button.close.pressed.image.color: #FF2E57
-window.active.button.close.hover.image.color: #FF5F56
-window.active.button.close.disabled.image.color: #FF5F56
+# --- Gotas de cristal: glifos ----------------------------------------------
+# fechar (azul profundo, glifo branco)
+window.active.button.close.unpressed.image.color: #FFFFFF
+window.active.button.close.pressed.image.color: #BFEFFF
+window.active.button.close.hover.image.color: #FFFFFF
+window.active.button.close.disabled.image.color: #9CC8E8
+# maximizar (ciano claro, glifo escuro)
+window.active.button.maximize.unpressed.image.color: #06304A
+window.active.button.maximize.pressed.image.color: #0A5D92
+window.active.button.maximize.hover.image.color: #032338
+window.active.button.maximize.disabled.image.color: #7FAFC1
+# minimizar (branco translúcido, glifo escuro)
+window.active.button.minimize.unpressed.image.color: #0A5D92
+window.active.button.minimize.pressed.image.color: #06304A
+window.active.button.minimize.hover.image.color: #022E4C
+window.active.button.minimize.disabled.image.color: #7FAFC1
 
-window.active.button.maximize.unpressed.image.color: #27C93F
-window.active.button.maximize.pressed.image.color: #3CE04F
-window.active.button.maximize.hover.image.color: #27C93F
-window.active.button.maximize.disabled.image.color: #27C93F
-
-window.active.button.minimize.unpressed.image.color: #FFBD2E
-window.active.button.minimize.pressed.image.color: #FFDE4E
-window.active.button.minimize.hover.image.color: #FFBD2E
-window.active.button.minimize.disabled.image.color: #FFBD2E
-
+# inativas: todas as gotas ficam em azul acinzentado
 window.inactive.button.unpressed.image.color: #6F96AC
 window.inactive.button.pressed.image.color: #9AC4D8
 window.inactive.button.hover.image.color: #B8DCEA
 window.inactive.button.disabled.image.color: #35566C
 
-window.active.title.bg: Raised Gradient SplitVertical
-window.active.title.bg.color: #0A4C8D
-window.active.title.bg.colorTo: #05213D
-window.active.title.bg.color.splitTo: #57D8FF
-window.active.title.bg.colorTo.splitTo: #0A4275
+# --- Fundos das gotas: círculos de "vidro líquido" ------------------------
+# ativo: fechar = azul, maximizar = ciano, minimizar = branco
+window.active.button.close.unpressed.bg: Flat Solid
+window.active.button.close.unpressed.bg.color: #2FA8FF
+window.active.button.close.pressed.bg: Flat Solid
+window.active.button.close.pressed.bg.color: #0A6FBF
+window.active.button.close.hover.bg: Flat Solid
+window.active.button.close.hover.bg.color: #8FE0FF
+window.active.button.close.disabled.bg: Flat Solid
+window.active.button.close.disabled.bg.color: #12384F
+
+window.active.button.maximize.unpressed.bg: Flat Solid
+window.active.button.maximize.unpressed.bg.color: #8FE9FF
+window.active.button.maximize.pressed.bg: Flat Solid
+window.active.button.maximize.pressed.bg.color: #4CC3E8
+window.active.button.maximize.hover.bg: Flat Solid
+window.active.button.maximize.hover.bg.color: #D6F7FF
+window.active.button.maximize.disabled.bg: Flat Solid
+window.active.button.maximize.disabled.bg.color: #12384F
+
+window.active.button.minimize.unpressed.bg: Flat Solid
+window.active.button.minimize.unpressed.bg.color: #EAFCFF
+window.active.button.minimize.pressed.bg: Flat Solid
+window.active.button.minimize.pressed.bg.color: #BFE6FA
+window.active.button.minimize.hover.bg: Flat Solid
+window.active.button.minimize.hover.bg.color: #FFFFFF
+window.active.button.minimize.disabled.bg: Flat Solid
+window.active.button.minimize.disabled.bg.color: #12384F
+
+# inativo: fundo uniforme e sem brilho
+window.inactive.button.unpressed.bg: Flat Solid
+window.inactive.button.unpressed.bg.color: #0E2C44
+window.inactive.button.pressed.bg: Flat Solid
+window.inactive.button.pressed.bg.color: #123A58
+window.inactive.button.hover.bg: Flat Solid
+window.inactive.button.hover.bg.color: #1B4E70
+window.inactive.button.disabled.bg: Flat Solid
+window.inactive.button.disabled.bg.color: #081E30
+
+# --- Titlebar: vidro plano (Flat Solid), sem relevo ------------------------
+window.active.title.bg: Flat Solid
+window.active.title.bg.color: #0A3D66
 window.active.label.bg: Parentrelative
 window.active.handle.bg: Parentrelative
 window.active.grip.bg: Parentrelative
 
-window.inactive.title.bg: Raised Gradient SplitVertical
-window.inactive.title.bg.color: #082A49
-window.inactive.title.bg.colorTo: #051A30
-window.inactive.title.bg.color.splitTo: #10486F
-window.inactive.title.bg.colorTo.splitTo: #0A2E4D
+window.inactive.title.bg: Flat Solid
+window.inactive.title.bg.color: #071E33
 window.inactive.label.bg: Parentrelative
 window.inactive.handle.bg: Parentrelative
 window.inactive.grip.bg: Parentrelative
 
-window.active.button.unpressed.bg: Parentrelative
-window.active.button.pressed.bg: Parentrelative
-window.active.button.hover.bg: Parentrelative
-window.active.button.disabled.bg: Parentrelative
-window.inactive.button.unpressed.bg: Parentrelative
-window.inactive.button.pressed.bg: Parentrelative
-window.inactive.button.hover.bg: Parentrelative
-window.inactive.button.disabled.bg: Parentrelative
-
-menu.title.bg: Raised Gradient Vertical
+# --- Menus: vidro plano ------------------------------------------------------
+menu.title.bg: Flat Solid
 menu.title.bg.color: #0B5C9E
-menu.title.bg.colorTo: #07325B
 menu.title.text.color: #F4FDFF
 menu.title.text.justify: Left
 menu.items.bg: Flat Solid
 menu.items.bg.color: #061B31
 menu.items.text.color: #DDF7FF
 menu.items.disabled.text.color: #64879B
-menu.items.active.bg: Raised Gradient Vertical
+menu.items.active.bg: Flat Solid
 menu.items.active.bg.color: #0E78B8
-menu.items.active.bg.colorTo: #0A4B82
 menu.items.active.text.color: #FFFFFF
 menu.items.active.disabled.text.color: #B2D7E7
 menu.separator.color: #2E8CB8
@@ -105,7 +140,7 @@ osd.unhilight.bg.color: #164C73
 osd.label.text.color: #FFFFFF
 
 window.label.text.justify: Left
-window.active.label.text.font: shadow=y:shadowtint=70:shadowoffset=1
-window.inactive.label.text.font: shadow=y:shadowtint=35:shadowoffset=1
+window.active.label.text.font: shadow=n
+window.inactive.label.text.font: shadow=n
 menu.items.font: shadow=n
-menu.title.text.font: shadow=y:shadowtint=60:shadowoffset=1
+menu.title.text.font: shadow=n

@@ -1,12 +1,37 @@
 #!/bin/sh
-# Start picom with the AzureOS animation profile, falling back to the safe
-# profile if the compositor cannot initialise (old GPU / missing XRender).
+# Start picom with the best compositor profile for this machine.
+# Performance adaptativa do "Azure Liquid":
+#   >= 1536 MB RAM -> perfil completo (blur + sombras em camadas + animações)
+#   512-1536 MB    -> perfil lite (sem blur: o efeito mais caro em GPUs antigas)
+#   < 512 MB       -> perfil seguro (sem efeitos)
+# Se o usuário desligou "animations" em ~/.config/azureos/settings.json,
+# o perfil seguro é usado sempre. Cai no perfil seguro se o picom falhar.
 set -u
 
 BIN=/usr/local/bin/picom
 [ -x "$BIN" ] || BIN=/usr/bin/picom
 [ -x "$BIN" ] || exit 0
 
+# RAM total em MB (MemTotal vem em kB no /proc/meminfo)
+RAM_MB=$(awk '/MemTotal/ {printf "%d", $2/1024; exit}' /proc/meminfo 2>/dev/null || echo 1024)
+[ -n "$RAM_MB" ] || RAM_MB=1024
+
+# Preferência do usuário: animations (padrão: ligado)
+ANIM=$(python3 -c 'import json,sys; s=json.load(open(sys.argv[1])); print("1" if s.get("animations", True) else "0")' \
+  "$HOME/.config/azureos/settings.json" 2>/dev/null || echo 1)
+[ "$ANIM" = "0" ] && ANIM=0 || ANIM=1
+
+if [ "$ANIM" = "0" ] || [ "$RAM_MB" -lt 512 ]; then
+  PROFILE=/etc/azureos/picom-safe.conf
+elif [ "$RAM_MB" -lt 1536 ] && [ -f /etc/azureos/picom-lite.conf ]; then
+  PROFILE=/etc/azureos/picom-lite.conf
+else
+  PROFILE=/etc/azureos/picom.conf
+fi
+
+if [ -f "$PROFILE" ]; then
+  "$BIN" --config "$PROFILE" >/dev/null 2>&1 && exit 0
+fi
 if [ -f /etc/azureos/picom.conf ]; then
   "$BIN" --config /etc/azureos/picom.conf >/dev/null 2>&1 && exit 0
 fi

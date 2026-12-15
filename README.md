@@ -18,6 +18,13 @@ instalador gráfico.
 
 ## Destaques
 
+- **Azure Liquid (design system)**: `config/azureos/azureos-theme.css` é a
+  fonte única de tokens — paleta azul-profundo/branco-translúcido/ciano,
+  raios 16px (janela) / 10px (cartão) / 8px (botão), espaçamentos de
+  16–24px e controles de janela próprios em "gotas de cristal". Todos os
+  componentes (tema GTK, apps, Openbox, Tint2, Plank, Rofi, Dunst, Picom)
+  consomem esses tokens: vidro translúcido com borda interna luminosa de
+  1px, sombras difusas em camadas e animações com curvas naturais.
 - **Azure Glass**: Openbox, Tint2, Plank, Rofi, Dunst e Picom com tema de vidro
   azul, ícones próprios e papéis de parede em três variantes.
 - **Animações estilo macOS**: Picom 12.5 compilado com backend XRender,
@@ -28,7 +35,11 @@ instalador gráfico.
   `binfmt-support`, associação MIME e `wineserver` iniciado no login. Basta dar
   duplo clique em um `.exe` ou `.msi`.
 - **Leve por padrão**: zram, earlyoom, Turbo RAM manual/automático e sysctl
-  ajustado para pouca memória.
+  ajustado para pouca memória. O compositor é **adaptativo**: acima de 1,5 GB
+  de RAM usa o vidro completo com desfoque; entre 512 MB e 1,5 GB usa o perfil
+  *lite* (sem blur, o efeito mais caro em GPUs antigas); abaixo de 512 MB cai
+  no perfil seguro automaticamente (`picom-lite.conf`, escolhido por
+  `azure-picom-start` e `azureos_core.restart_picom()`).
 - **Aplicativos Azure**: Installer, Control Center, Store, Driver Manager,
   Updater, Welcome, Power Menu e Turbo RAM — todos com GTK3 ou Tkinter.
 - **Atualizações**: o Azure Updater consulta o `version.json` no GitHub e

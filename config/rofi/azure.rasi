@@ -1,16 +1,17 @@
-/* AzureOS Rofi — glossy blue glass launcher */
+/* AzureOS Rofi — launcher de vidro líquido azul ("Azure Liquid")
+ * Raios do tema: janela 16px, campo/cartões 10px, botão 8px. */
 * {
-    az-bg:        #04182aee;
-    az-bg-solid:  #04182a;
-    az-panel:     #0a3552dd;
-    az-line:      #58ddff77;
-    az-line-2:    #b8f6ffbb;
-    az-accent:    #38ccff;
-    az-accent-2:  #0a76ad;
-    az-ink:       #eafbff;
-    az-muted:     #8db9cc;
-    az-sel:       #1f9fd0dd;
-    az-danger:    #ff7f9a;
+    az-bg:        #06263FB8;
+    az-bg-solid:  #06263F;
+    az-panel:     #0A3552CC;
+    az-line:      #6EE2FF59;
+    az-line-2:    #B8F6FFBB;
+    az-accent:    #38E1FF;
+    az-accent-2:  #0A76AD;
+    az-ink:       #F2FDFF;
+    az-muted:     #8DB9CC;
+    az-sel:       #1F9FD0CC;
+    az-danger:    #FF7F9A;
     background-color: transparent;
     text-color: @az-ink;
 }
@@ -29,9 +30,9 @@ configuration {
 
 window {
     width: 720px;
-    border: 2px;
+    border: 1px;
     border-color: @az-line-2;
-    border-radius: 20px;
+    border-radius: 16px;
     background-color: @az-bg;
     padding: 16px;
     children: [ mainbox ];
@@ -45,7 +46,7 @@ mainbox {
 inputbar {
     background-color: @az-panel;
     border: 1px solid @az-line;
-    border-radius: 13px;
+    border-radius: 10px;
     padding: 12px 16px;
     spacing: 10px;
     children: [ prompt, entry ];
@@ -87,7 +88,7 @@ listview {
 element {
     background-color: transparent;
     border: 1px solid transparent;
-    border-radius: 12px;
+    border-radius: 10px;
     padding: 9px 12px;
     spacing: 12px;
     text-color: @az-ink;
@@ -141,7 +142,7 @@ mode-switcher {
 button {
     background-color: @az-panel;
     border: 1px solid @az-line;
-    border-radius: 9px;
+    border-radius: 8px;
     padding: 7px 12px;
     text-color: @az-ink;
 }
@@ -155,7 +156,7 @@ button selected {
 error {
     background-color: @az-bg-solid;
     border: 1px solid @az-danger;
-    border-radius: 12px;
+    border-radius: 10px;
     text-color: @az-danger;
     padding: 10px;
 }

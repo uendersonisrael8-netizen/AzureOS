@@ -1,6 +1,9 @@
-# AzureOS Midnight Sapphire — darker, made for night sessions
+# AzureOS Midnight Sapphire — tema do Openbox, versão noturna
+# Titlebar de vidro plano e controles "gota de cristal" próprios do AzureOS
+# (azul + branco translúcido, brilho no hover — sem semáforos da Apple).
+
 padding.width: 6
-padding.height: 5
+padding.height: 4
 border.width: 1
 window.client.padding.width: 0
 window.client.padding.height: 0
@@ -15,84 +18,117 @@ menu.overlap.y: 0
 
 window.active.border.color: #1EA7E6
 window.inactive.border.color: #071A2E
-window.active.title.separator.color: #07325D
+window.active.title.separator.color: #0E4A73
 window.inactive.title.separator.color: #06182B
 window.active.client.color: #030D1B
-window.inactive.client.color: #030D1B
+window.inactive.client.color: #02070F
 menu.border.color: #1C8EC4
 osd.border.color: #1C8EC4
 
 window.active.label.text.color: #E8FAFF
 window.inactive.label.text.color: #5E7F96
-window.active.button.unpressed.image.color: #BFEFFF
-window.active.button.pressed.image.color: #78D6FF
-window.active.button.hover.image.color: #FFFFFF
-window.active.button.disabled.image.color: #345C75
+
+# --- Gotas de cristal: glifos ----------------------------------------------
+window.active.button.close.unpressed.image.color: #FFFFFF
+window.active.button.close.pressed.image.color: #BFEFFF
+window.active.button.close.hover.image.color: #FFFFFF
+window.active.button.close.disabled.image.color: #7FA8C4
+window.active.button.maximize.unpressed.image.color: #04283C
+window.active.button.maximize.pressed.image.color: #0A4A66
+window.active.button.maximize.hover.image.color: #021E2E
+window.active.button.maximize.disabled.image.color: #5E8299
+window.active.button.minimize.unpressed.image.color: #0A4A66
+window.active.button.minimize.pressed.image.color: #04283C
+window.active.button.minimize.hover.image.color: #022E44
+window.active.button.minimize.disabled.image.color: #5E8299
+
 window.inactive.button.unpressed.image.color: #46677C
 window.inactive.button.pressed.image.color: #6A9BB2
 window.inactive.button.hover.image.color: #8CB9CB
 window.inactive.button.disabled.image.color: #243E52
 
-window.active.title.bg: Raised Gradient SplitVertical
+# --- Fundos das gotas -------------------------------------------------------
+window.active.button.close.unpressed.bg: Flat Solid
+window.active.button.close.unpressed.bg.color: #1F8FE0
+window.active.button.close.pressed.bg: Flat Solid
+window.active.button.close.pressed.bg.color: #075B8C
+window.active.button.close.hover.bg: Flat Solid
+window.active.button.close.hover.bg.color: #6CC4F2
+window.active.button.close.disabled.bg: Flat Solid
+window.active.button.close.disabled.bg.color: #0A2233
+
+window.active.button.maximize.unpressed.bg: Flat Solid
+window.active.button.maximize.unpressed.bg.color: #6CC8E8
+window.active.button.maximize.pressed.bg: Flat Solid
+window.active.button.maximize.pressed.bg.color: #3AA6CE
+window.active.button.maximize.hover.bg: Flat Solid
+window.active.button.maximize.hover.bg.color: #B8E6F5
+window.active.button.maximize.disabled.bg: Flat Solid
+window.active.button.maximize.disabled.bg.color: #0A2233
+
+window.active.button.minimize.unpressed.bg: Flat Solid
+window.active.button.minimize.unpressed.bg.color: #D2ECF7
+window.active.button.minimize.pressed.bg: Flat Solid
+window.active.button.minimize.pressed.bg.color: #A8D2E6
+window.active.button.minimize.hover.bg: Flat Solid
+window.active.button.minimize.hover.bg.color: #FFFFFF
+window.active.button.minimize.disabled.bg: Flat Solid
+window.active.button.minimize.disabled.bg.color: #0A2233
+
+window.inactive.button.unpressed.bg: Flat Solid
+window.inactive.button.unpressed.bg.color: #081A2B
+window.inactive.button.pressed.bg: Flat Solid
+window.inactive.button.pressed.bg.color: #0C2438
+window.inactive.button.hover.bg: Flat Solid
+window.inactive.button.hover.bg.color: #123349
+window.inactive.button.disabled.bg: Flat Solid
+window.inactive.button.disabled.bg.color: #050F1A
+
+# --- Titlebar: vidro plano --------------------------------------------------
+window.active.title.bg: Flat Solid
 window.active.title.bg.color: #062A4B
-window.active.title.bg.colorTo: #010710
-window.active.title.bg.color.splitTo: #1177B8
-window.active.title.bg.colorTo.splitTo: #062340
 window.active.label.bg: Parentrelative
 window.active.handle.bg: Parentrelative
 window.active.grip.bg: Parentrelative
 
-window.inactive.title.bg: Raised Gradient SplitVertical
+window.inactive.title.bg: Flat Solid
 window.inactive.title.bg.color: #041A2E
-window.inactive.title.bg.colorTo: #01060D
-window.inactive.title.bg.color.splitTo: #0A3355
-window.inactive.title.bg.colorTo.splitTo: #041527
 window.inactive.label.bg: Parentrelative
 window.inactive.handle.bg: Parentrelative
 window.inactive.grip.bg: Parentrelative
 
-window.active.button.unpressed.bg: Parentrelative
-window.active.button.pressed.bg: Parentrelative
-window.active.button.hover.bg: Parentrelative
-window.active.button.disabled.bg: Parentrelative
-window.inactive.button.unpressed.bg: Parentrelative
-window.inactive.button.pressed.bg: Parentrelative
-window.inactive.button.hover.bg: Parentrelative
-window.inactive.button.disabled.bg: Parentrelative
-
-menu.title.bg: Raised Gradient Vertical
-menu.title.bg.color: #06416F
-menu.title.bg.colorTo: #021627
-menu.title.text.color: #EFFCFF
+# --- Menus ------------------------------------------------------------------
+menu.title.bg: Flat Solid
+menu.title.bg.color: #0A4A78
+menu.title.text.color: #EAF8FF
 menu.title.text.justify: Left
 menu.items.bg: Flat Solid
-menu.items.bg.color: #020C18
-menu.items.text.color: #CDEEFC
-menu.items.disabled.text.color: #4E6F83
-menu.items.active.bg: Raised Gradient Vertical
-menu.items.active.bg.color: #0B5C92
-menu.items.active.bg.colorTo: #07375C
+menu.items.bg.color: #030D1B
+menu.items.text.color: #CFE9F5
+menu.items.disabled.text.color: #4E6B7F
+menu.items.active.bg: Flat Solid
+menu.items.active.bg.color: #0C5E96
 menu.items.active.text.color: #FFFFFF
-menu.items.active.disabled.text.color: #A0C9DA
-menu.separator.color: #185578
+menu.items.active.disabled.text.color: #9DC2D4
+menu.separator.color: #1C5E85
 menu.separator.width: 1
 menu.separator.padding.width: 10
 menu.separator.padding.height: 5
 
 osd.bg: Flat Solid
-osd.bg.color: #020C18
-osd.border.color: #1F9BD0
+osd.bg.color: #030D1B
+osd.border.color: #2FB4E0
 osd.border.width: 1
 osd.label.bg: Flat Solid
-osd.label.bg.color: #07446F
+osd.label.bg.color: #0A4A78
 osd.hilight.bg: Flat Solid
-osd.hilight.bg.color: #159FE0
+osd.hilight.bg.color: #1FA8DC
 osd.unhilight.bg: Flat Solid
-osd.unhilight.bg.color: #0D3350
-osd.label.text.color: #EFFCFF
+osd.unhilight.bg.color: #0E3A5C
+osd.label.text.color: #FFFFFF
 
 window.label.text.justify: Left
-window.active.label.text.font: shadow=y:shadowtint=70:shadowoffset=1
-window.inactive.label.text.font: shadow=y:shadowtint=35:shadowoffset=1
+window.active.label.text.font: shadow=n
+window.inactive.label.text.font: shadow=n
 menu.items.font: shadow=n
-menu.title.text.font: shadow=y:shadowtint=60:shadowoffset=1
+menu.title.text.font: shadow=n

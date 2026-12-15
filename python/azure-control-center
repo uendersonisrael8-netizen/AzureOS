@@ -464,10 +464,11 @@ class ControlCenter(Gtk.ApplicationWindow):
         content.pack_start(actions, False, False, 0)
 
         note = box(Gtk.Orientation.VERTICAL, 4, "warn-card" if False else "card")
-        note.pack_start(label("Se a tela piscar ou travar", "title-3"), False, False, 0)
+        note.pack_start(label("Perfil automático de performance", "title-3"), False, False, 0)
         note.pack_start(label(
-            "Desative as animações. O AzureOS reinicia o Picom no perfil seguro, sem efeitos, "
-            "mantendo a transparência das janelas desligada para máxima compatibilidade.",
+            "O compositor escolhe o perfil ideal pela RAM: acima de 1,5 GB usa vidro completo "
+            "com desfoque; entre 512 MB e 1,5 GB usa o perfil lite (sem desfoque); abaixo disso, "
+            "o perfil seguro. Desative as animações para forçar o perfil seguro em qualquer máquina.",
             "muted", wrap=True), False, False, 0)
         content.pack_start(note, False, False, 0)
 

@@ -151,6 +151,7 @@ log "apps GTK/Tk, helpers e ferramentas instalados em /usr/local/bin"
 
 section "CSS dos aplicativos e versão"
 install -d /usr/share/azureos /etc/azureos
+install -m 0644 "$REPO/config/azureos/azureos-theme.css" /usr/share/azureos/azureos-theme.css
 install -m 0644 "$REPO/config/azureos/azureos.css" /usr/share/azureos/azureos.css
 install -m 0644 "$REPO/config/packages-build.list" /usr/share/azureos/packages-build.list
 install -m 0644 "$REPO/version.json" /etc/azureos/version.json
@@ -206,6 +207,7 @@ fi
 section "Picom, polkit e limites de memória"
 install -d /etc/azureos
 install -m 0644 "$REPO/config/picom/picom.conf" /etc/azureos/picom.conf
+install -m 0644 "$REPO/config/picom/picom-lite.conf" /etc/azureos/picom-lite.conf
 install -m 0644 "$REPO/config/picom/picom-safe.conf" /etc/azureos/picom-safe.conf
 install -d /usr/share/polkit-1/actions
 install -m 0644 "$REPO"/config/polkit/*.policy /usr/share/polkit-1/actions/

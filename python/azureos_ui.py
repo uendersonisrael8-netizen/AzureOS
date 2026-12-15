@@ -134,7 +134,7 @@ def separator() -> Gtk.Separator:
     return widget
 
 
-def card(*children, css: str = "card", spacing: int = 10) -> Gtk.Box:
+def card(*children, css: str = "card", spacing: int = 12) -> Gtk.Box:
     frame = box(Gtk.Orientation.VERTICAL, spacing, css)
     for child in children:
         frame.pack_start(child, False, False, 0)
@@ -142,8 +142,8 @@ def card(*children, css: str = "card", spacing: int = 10) -> Gtk.Box:
 
 
 def hero(title: str, subtitle: str, *, icon: str = "azureos-logo") -> Gtk.Box:
-    frame = box(Gtk.Orientation.HORIZONTAL, 18, "hero")
-    frame.set_margin_bottom(4)
+    frame = box(Gtk.Orientation.HORIZONTAL, 20, "hero")
+    frame.set_margin_bottom(8)
     image_path = Path(f"/usr/share/icons/Azure/256x256/apps/{icon}.png")
     if image_path.exists():
         image = Gtk.Image.new_from_file(str(image_path))
@@ -160,7 +160,7 @@ def hero(title: str, subtitle: str, *, icon: str = "azureos-logo") -> Gtk.Box:
 
 
 def app_header(title: str, subtitle: str, *, icon: str = "azureos-logo") -> Gtk.Box:
-    header = box(Gtk.Orientation.HORIZONTAL, 12, "app-header")
+    header = box(Gtk.Orientation.HORIZONTAL, 14, "app-header")
     image_path = Path(f"/usr/share/icons/Azure/128x128/apps/{icon}.png")
     if image_path.exists():
         image = Gtk.Image.new_from_file(str(image_path))
@@ -212,7 +212,7 @@ def switch_row(title: str, subtitle: str, active: bool, callback) -> tuple[Gtk.B
     return row, toggle
 
 
-def scrolled_vbox(spacing: int = 12, margin: int = 18) -> tuple[Gtk.ScrolledWindow, Gtk.Box]:
+def scrolled_vbox(spacing: int = 12, margin: int = 20) -> tuple[Gtk.ScrolledWindow, Gtk.Box]:
     content = box(Gtk.Orientation.VERTICAL, spacing)
     content.set_margin_start(margin)
     content.set_margin_end(margin)

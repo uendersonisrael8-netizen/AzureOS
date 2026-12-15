@@ -1,25 +1,29 @@
-# AzureOS Dock — deep-sea glass with a crystal rim
+# AzureOS Dock — vidro líquido claro ("Azure Liquid")
 # Plank theme format: RGBA values are written as r;;g;;b;;a.
+# Painel translúcido claro-azulado com aro externo ciano, borda interna
+# luminosa branca de 1px (vidro lapidado) e brilho suave (GlowSize) nos
+# ícones. A animação de magnificação vem do ZoomEnabled/ZoomPercent
+# (config/skel/.config/plank/dock1/settings + autostart via dconf).
 
 [PlankTheme]
-TopRoundness=12
-BottomRoundness=9
+TopRoundness=16
+BottomRoundness=16
 LineWidth=1
-OuterStrokeColor=148;;238;;255;;150
-FillStartColor=10;;62;;102;;228
-FillEndColor=2;;10;;20;;244
-InnerStrokeColor=255;;255;;255;;60
+OuterStrokeColor=110;;226;;255;;140
+FillStartColor=190;;240;;255;;64
+FillEndColor=8;;52;;92;;150
+InnerStrokeColor=255;;255;;255;;120
 
 [PlankDockTheme]
-HorizPadding=10
-TopPadding=9
-BottomPadding=4
-ItemPadding=4
-IndicatorSize=6
+HorizPadding=12
+TopPadding=10
+BottomPadding=6
+ItemPadding=5
+IndicatorSize=5
 IconShadowSize=1
 UrgentBounceHeight=1.6666666666666667
 LaunchBounceHeight=0.625
-FadeOpacity=0.94
+FadeOpacity=0.95
 ClickTime=260
 UrgentBounceTime=600
 LaunchBounceTime=480
@@ -27,10 +31,10 @@ ActiveTime=260
 SlideTime=260
 FadeTime=220
 HideTime=240
-GlowSize=30
+GlowSize=28
 GlowTime=10000
 GlowPulseTime=2000
 UrgentHueShift=150
 ItemMoveTime=380
 CascadeHide=true
-BadgeColor=56;;204;;255;;230
+BadgeColor=56;;225;;255;;230

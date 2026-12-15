@@ -1,7 +1,7 @@
 {
-  "version": "1.2.2",
-  "codename": "Frutiger Aero",
-  "release_date": "2026-12-13",
+  "version": "1.2.3",
+  "codename": "Azure Liquid",
+  "release_date": "2026-12-14",
   "channel": "stable",
   "repo": "uendersonisrael8-netizen/AzureOS",
   "branch": "main",
@@ -12,6 +12,11 @@
   "sha256": "",
   "min_updater": "1.0.0",
   "changelog": [
+    "v1.2.3 - Refatoração visual completa \"Azure Liquid\": tema central em config/azureos/azureos-theme.css (paleta azul-profundo/branco-translúcido/ciano, raios 16/10/8px, espaçamentos 16-24px); vidro líquido com borda interna luminosa de 1px e sombras em camadas em GTK, apps, Openbox, Tint2, Plank, Rofi e Dunst.",
+    "v1.2.3 - Controles de janela próprios do AzureOS em \"gotas de cristal\" (azul/branco translúcido com brilho no hover), substituindo os semáforos estilo Apple; titlebars do Openbox sem relevo (Flat Solid) e animações com curvas naturais de aceleração no Picom.",
+    "v1.2.3 - Top bar fina translúcida com logotipo AzureOS, app ativo à esquerda e indicadores à direita (Backup do GitHub, RAM/CPU, rede, som, relógio, energia); dock Plank em vidro claro centralizado com zoom 150%.",
+    "v1.2.3 - Otimização: compositor adaptativo por RAM — >=1,5 GB usa blur, 512 MB-1,5 GB usa o novo perfil picom-lite.conf (sem blur), <512 MB usa o perfil seguro; escolha automática em azure-picom-start e restart_picom().",
+    "v1.2.3 - Correção: CSS dos apps usava var(--x), sem suporte no GTK3 (estilos ignorados); agora usa @define-color via azureos-theme.css, com import do Adwaita dark consistente.",
     "Correção crítica de bootloop em BIOS Legacy (Intel Atom, netbooks 2008-2015): ISO híbrida com ISOLINUX + GRUB EFI.",
     "Removidos parâmetros 'quiet splash' do boot padrão: mensagens de kernel visíveis para diagnóstico.",
     "Novas opções de boot: 'compatibilidade' (nomodeset + noapic + acpi=force) e 'debug'.",
